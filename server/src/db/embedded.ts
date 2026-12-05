@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type EmbeddedPostgresType from 'embedded-postgres';
+import { Client } from 'pg';
 import { ROOT_DIR } from '../lib/paths';
 
 const execFileAsync = promisify(execFile);
@@ -105,7 +107,49 @@ function startFlags(): string[] {
   return ['-c', 'fsync=off', '-c', 'full_page_writes=off', '-c', 'synchronous_commit=off'];
 }
 
+/** 端口探测：几百毫秒内连得上就认为已有 postgres 实例在跑 */
+function portOpen(host: string, port: number, timeoutMs = 800): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    const done = (open: boolean) => {
+      socket.destroy();
+      resolve(open);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+/** 已有实例在跑时补建业务库（等价于 instance.createDatabase，但走普通连接） */
+async function ensureDatabaseExists(database: string) {
+  const client = new Client({ host: '127.0.0.1', port, user, password, database: 'postgres' });
+  try {
+    await client.connect();
+    await client.query(`CREATE DATABASE "${database.replace(/"/g, '')}"`);
+    console.log(`[pg] database ${database} created`);
+  } catch {
+    // 已存在——常态
+  } finally {
+    try {
+      await client.end();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export async function startEmbeddedPostgres(database = process.env.DB_NAME || 'workbench') {
+  // 端口上已有 postgres 在跑（典型：`db:up` 常驻、或数据脚本拉起过库之后，
+  // 再跑 `npm start` / `npm run dev`）→ 直接复用，不再 spawn。
+  // 以前无条件 new + start()，会撞 `postmaster.pid` 锁，应用启动直接崩
+  // （2026-12-06 在「迁移后起 dist 产物」时实测撞到，默认 .env 就是 PG_EMBEDDED=1）。
+  if (await portOpen('127.0.0.1', port)) {
+    console.log(`[pg] 端口 ${port} 已有 postgres 实例在跑，跳过启动直接复用`);
+    await ensureDatabaseExists(database);
+    return null;
+  }
   if (!instance) {
     fs.mkdirSync(dataDir, { recursive: true });
     const EmbeddedPostgres = await loadEmbeddedPostgres();
