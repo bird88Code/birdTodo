@@ -290,7 +290,7 @@ SELECT name, applied_at FROM schema_migrations ORDER BY name;
 | 开发库启动时刷 `syncing data directory` / 停在 `redo starts` | 上一次没干净关闭（进程被强杀、断电）。恢复结束时要写 checkpoint —— 而本机 checkpoint 会卡死 | 本地开发库有真实数据，先备份再处理：旧目录改名保留，`npm run db:up` 重建空库后 `npm run restore -- --from <备份>`。**不要中途 kill**，kill 只会让它再脏一次。测试库不走这条路（每轮隔离重建） |
 | 页面白屏、CSS 无样式 | 前端未构建或构建时 Tailwind 未扫到类名 | 重新 `npm run build:web`，检查 `client/tailwind.config.js` 的绝对 `content` 路径 |
 | `npm run build` 报 `SAFE_DELETE_BULK_CONFIRM_REQUIRED`（`dist/web/assets`） | 某些加固环境（如带删除守卫的沙箱）按「累计删除量」拦住了 vite 构建前清空 `dist/web` | 把旧产物挪开再构建：`mv dist/web data/tmp/web-bak && npm run build:web`；旧目录确认无用后删除 |
-| `data/tmp/pg-test-stale-<时间>` 越积越多 | 测试内**有意不删**隔离目录：一份 PG 数据目录约 4 万个文件，在某些加固环境里会在几秒内烧光「单轮累计删除量」配额，连累同一进程后续的 `fs.rmSync`（典型受害者是 vite 清 `dist/web/assets`，2 个文件也被判成批量删除） | 手动跑 `npm run db:clean-test`（约 50MB/份）；先 `--dry` 看一眼再删。测试本身不受影响 |
+| `data/tmp/pg-test-stale-<时间>` 越积越多 | 测试内**有意不删**隔离目录：一份 PG 数据目录约 4 万个文件，在某些加固环境里会在几秒内烧光「累计删除量」配额，连累后续的 `fs.rmSync`（典型受害者是 vite 清 `dist/web/assets`，2 个文件也被判成批量删除） | 手动跑 `npm run db:clean-test`（约 50MB/份）；先 `--dry` 看一眼再删。测试本身不受影响。**清理后紧接着要构建的话，先 `mv dist/web data/tmp/web-bak`**——配额不是按消息重置的，实测隔一条消息仍会被判 |
 | 刷新子路由 404 | 反代未透传或未构建 `dist/web` | 确认 `dist/web/index.html` 存在，反代 `proxy_pass` 全部路径 |
 | 手机无法安装 PWA | 非 HTTPS 或 manifest 未取到 | 用 https 域名打开，检查证书与 `manifest.webmanifest` |
 | 收不到推送 | VAPID 未配 / 未订阅 / iOS 非主屏打开 | 设置页重新订阅；iOS 从主屏图标进；查 `reminder_deliveries` |
