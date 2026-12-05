@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ImportJob, ExportJob, InboxItem, Note, NoteRevision, Project, Task, CalendarEvent, AiDraft, sequelize } from '../db/models';
+import { Op } from 'sequelize';
+import { ImportJob, ExportJob, InboxItem, Note, NoteRevision, Project, Resource, Task, CalendarEvent, AiDraft, sequelize } from '../db/models';
 import { ApiError } from '../lib/errors';
 import { Ctx } from './base';
 import { newUid } from '../lib/auth';
@@ -8,9 +9,11 @@ import { createTask } from './tasks';
 import { createNote } from './notes';
 import { createInboxItem } from './inbox';
 import { createProject } from './projects';
+import { createEvent as createCalendarEvent } from './calendar';
 import { importIcs, exportIcs } from './ics';
 import { config } from '../config';
 import { formatInTz, todayInTz } from '../lib/time';
+import { createZip, type ZipEntry } from '../lib/zip';
 
 /** 最小 CSV 解析：支持引号、逗号转义、CRLF */
 export function parseCsv(text: string): { headers: string[]; rows: Record<string, string>[] } {
@@ -118,6 +121,9 @@ export async function previewImport(
   if (input.kind === 'tasks_csv') {
     const { headers, rows } = parseCsv(input.content);
     preview.headers = headers;
+    // 未知列提示（apply 阶段会写进 report.unknownFields，这里让预览就能看见）
+    const known = new Set(Object.values(FIELD_ALIASES).flat());
+    preview.unknownFields = headers.filter((h) => !known.has(h));
     for (const [index, row] of rows.entries()) {
       const name = pick(row, 'name');
       const line = index + 2;
@@ -178,6 +184,49 @@ export async function previewImport(
     };
     preview.rows = Object.entries(counts).map(([k, v]) => ({ line: 0, item: k, count: v, valid: true }));
     preview.willImport = Object.values(counts).reduce((a, b) => a + b, 0);
+    // 覆盖预检：按 legacyId（导入源 uid）与现有记录比对，预判会新建多少、跳过多少。
+    // apply 阶段对已存在的 legacyId 只跳过不更新，所以预览值与实际写入一致。
+    // 例外：日历事件按原 uid 恢复，用 uid 比对。drafts 不参与恢复，不计入。
+    const overlapChecks: { key: string; model: any; uids: string[] }[] = [
+      { key: 'projects', model: Project, uids: (parsed.projects ?? []).map((p: any) => String(p.uid ?? '')) },
+      { key: 'tasks', model: Task, uids: (parsed.tasks ?? []).map((t: any) => String(t.uid ?? '')) },
+      { key: 'notes', model: Note, uids: (parsed.notes ?? []).map((n: any) => String(n.uid ?? '')) },
+      { key: 'inbox', model: InboxItem, uids: (parsed.inbox ?? []).map((i: any) => String(i.uid ?? '')) },
+    ];
+    let willCreate = 0;
+    let willSkip = 0;
+    const overlap: Record<string, { create: number; skip: number }> = {};
+    for (const { key, model, uids } of overlapChecks) {
+      const ids = Array.from(new Set(uids.filter(Boolean)));
+      const existingRows = ids.length
+        ? await model.findAll({ where: { userId: ctx.userId, legacyId: { [Op.in]: ids } }, attributes: ['legacyId'] })
+        : [];
+      const existing = new Set(existingRows.map((r: any) => r.get('legacyId') as string));
+      const create = ids.filter((id) => !existing.has(id)).length;
+      const skip = ids.length - create;
+      overlap[key] = { create, skip };
+      willCreate += create;
+      willSkip += skip;
+    }
+    const eventUids: string[] = Array.from(
+      new Set((parsed.events ?? []).map((e: any) => String(e?.uid ?? '')).filter(Boolean))
+    );
+    const existingEventUids = new Set<string>(
+      eventUids.length
+        ? (
+            await CalendarEvent.findAll({ where: { userId: ctx.userId, legacyId: { [Op.in]: eventUids } }, attributes: ['legacyId'] })
+          ).map((r: any) => r.get('legacyId') as string)
+        : []
+    );
+    const eventCreate = eventUids.filter((id) => !existingEventUids.has(id)).length;
+    overlap.events = { create: eventCreate, skip: eventUids.length - eventCreate };
+    willCreate += eventCreate;
+    willSkip += eventUids.length - eventCreate;
+    preview.willCreate = willCreate;
+    preview.willSkip = willSkip;
+    preview.overlap = overlap;
+    // 可导入数只计 apply 真正会写的五类；drafts 是瞬时提案，不参与恢复
+    preview.willImport = counts.projects + counts.tasks + counts.notes + counts.inbox + counts.events;
     payload.parsed = parsed;
   }
 
@@ -354,6 +403,51 @@ export async function applyImport(ctx: Ctx, jobUid: string) {
       });
       report.created += 1;
     }
+    // 日历事件：与其他实体一致的恢复语义——新 uid + legacyId 追溯源 uid（calendar_events.uid 全局唯一，不能跨账号复用）。
+    // 时间在事件原时区下拆成 {date,time} 再按恢复账号时区落库——保留「本地几点」语义。
+    // AI 草稿（drafts）是瞬时提案，不恢复。
+    for (const ev of parsed.events ?? []) {
+      if (!ev?.uid || !ev.startAt) {
+        report.skipped += 1;
+        continue;
+      }
+      const dup = await CalendarEvent.findOne({ where: { userId: ctx.userId, legacyId: String(ev.uid) } });
+      if (dup) {
+        report.skipped += 1;
+        continue;
+      }
+      const tz = ev.timezone || ctx.tz;
+      const toInput = (v: unknown) => {
+        if (!v) return null;
+        const d = new Date(String(v));
+        if (Number.isNaN(d.getTime())) return null;
+        const date = formatInTz(d, tz, 'YYYY-MM-DD');
+        return ev.allDay ? { date } : { date, time: formatInTz(d, tz, 'HH:mm') };
+      };
+      await createCalendarEvent(ctx, {
+        legacyId: String(ev.uid),
+        title: ev.title || '导入日程',
+        description: ev.description ?? null,
+        location: ev.location ?? null,
+        allDay: Boolean(ev.allDay),
+        start: toInput(ev.startAt)!,
+        end: ev.endAt ? toInput(ev.endAt) ?? undefined : undefined,
+        projectUid: ev.projectUid ? projectMap.get(ev.projectUid) ?? null : null,
+        recurrence:
+          ev.recurrenceType && ev.recurrenceType !== 'none'
+            ? {
+                type: ev.recurrenceType,
+                interval: ev.recurrenceInterval ?? 1,
+                weekdays: ev.recurrenceWeekdays ?? undefined,
+                monthDay: ev.recurrenceMonthDay ?? undefined,
+                endDate: ev.recurrenceEndDate ?? undefined,
+              }
+            : undefined,
+        reminderOffset: ev.reminderOffset ?? null,
+        source: ev.source === 'ics' ? 'ics' : 'local',
+      });
+      report.created += 1;
+    }
   }
 
   const updated = await job.update({ status: 'applied', report, appliedAt: new Date() });
@@ -452,15 +546,27 @@ export async function exportWorkspace(ctx: Ctx) {
       convertedType: i.get('convertedType'),
       convertedUid: i.get('convertedUid'),
     })),
-    events: events.map((e) => ({
-      uid: e.get('uid'),
-      title: e.get('title'),
-      startAt: e.get('startAt'),
-      endAt: e.get('endAt'),
-      allDay: e.get('allDay'),
-      location: e.get('location'),
-      source: e.get('source'),
-    })),
+    events: events.map((e) => {
+      const tz = (e.get('timezone') as string) || ctx.tz;
+      return {
+        uid: e.get('uid'),
+        title: e.get('title'),
+        description: e.get('description'),
+        startAt: e.get('startAt'),
+        endAt: e.get('endAt'),
+        allDay: e.get('allDay'),
+        location: e.get('location'),
+        source: e.get('source'),
+        projectUid: projects.find((p) => p.get('id') === e.get('projectId'))?.get('uid') ?? null,
+        recurrenceType: e.get('recurrenceType'),
+        recurrenceInterval: e.get('recurrenceInterval'),
+        recurrenceEndDate: e.get('recurrenceEndDate') ? formatInTz(e.get('recurrenceEndDate') as Date, tz, 'YYYY-MM-DD') : null,
+        recurrenceWeekdays: e.get('recurrenceWeekdays') ? JSON.parse(e.get('recurrenceWeekdays') as string) : null,
+        recurrenceMonthDay: e.get('recurrenceMonthDay'),
+        reminderOffset: e.get('reminderOffset'),
+        timezone: tz,
+      };
+    }),
     drafts: drafts.map((d) => ({
       uid: d.get('uid'),
       kind: d.get('kind'),
@@ -474,7 +580,7 @@ export async function exportWorkspace(ctx: Ctx) {
 
 export async function createExportJob(
   ctx: Ctx,
-  input: { kind: 'workspace_json' | 'tasks_csv' | 'project_markdown' | 'calendar_ics'; projectUid?: string; from?: string; to?: string }
+  input: { kind: 'workspace_json' | 'workspace_zip' | 'tasks_csv' | 'project_markdown' | 'calendar_ics'; projectUid?: string; from?: string; to?: string }
 ) {
   const job = await ExportJob.create({
     uid: newUid(),
@@ -485,9 +591,40 @@ export async function createExportJob(
   });
 
   try {
-    let content = '';
+    let content: string | Buffer = '';
     let filename = '';
-    if (input.kind === 'workspace_json') {
+    let attachments: { attached: number; missing: number } | null = null;
+    if (input.kind === 'workspace_zip') {
+      // 完整备份 ZIP：备份 JSON + 当前账号的全部文件附件（按 ownerType/ownerUid 归档）
+      const backup = JSON.stringify(await exportWorkspace(ctx), null, 2);
+      const entries: ZipEntry[] = [{ name: 'workbench-backup.json', data: Buffer.from(backup, 'utf8'), mtime: new Date() }];
+      const files = await Resource.findAll({
+        where: { userId: ctx.userId, kind: 'file', storedName: { [Op.ne]: null } },
+        order: [['id', 'ASC']],
+      });
+      let attached = 0;
+      let missing = 0;
+      const usedNames = new Set<string>();
+      for (const r of files) {
+        const filePath = path.join(config.uploadsDir, r.get('storedName') as string);
+        if (!fs.existsSync(filePath)) {
+          missing += 1;
+          continue;
+        }
+        const ownerType = r.get('ownerType') as string;
+        const ownerUid = r.get('ownerUid') as string;
+        const base = String(r.get('filename') || 'attachment').replace(/[\\/:*?"<>|]/g, '_');
+        let name = `attachments/${ownerType}/${ownerUid}/${base}`;
+        let seq = 2;
+        while (usedNames.has(name)) name = `attachments/${ownerType}/${ownerUid}/${base}.${seq++}`;
+        usedNames.add(name);
+        entries.push({ name, data: fs.readFileSync(filePath), mtime: fs.statSync(filePath).mtime });
+        attached += 1;
+      }
+      content = createZip(entries);
+      filename = `workbench-backup-${todayInTz(ctx.tz)}.zip`;
+      attachments = { attached, missing };
+    } else if (input.kind === 'workspace_json') {
       content = JSON.stringify(await exportWorkspace(ctx), null, 2);
       filename = `workbench-backup-${todayInTz(ctx.tz)}.json`;
     } else if (input.kind === 'tasks_csv') {
@@ -518,8 +655,14 @@ export async function createExportJob(
     }
 
     const filePath = path.join(config.exportsDir, `${job.get('uid')}-${filename}`);
-    fs.writeFileSync(filePath, content, 'utf8');
-    await job.update({ status: 'done', filePath, filename, completedAt: new Date() });
+    fs.writeFileSync(filePath, content);
+    await job.update({
+      status: 'done',
+      filePath,
+      filename,
+      completedAt: new Date(),
+      ...(attachments ? { params: { ...(job.get('params') as object), attachments } } : {}),
+    });
     return { uid: job.get('uid'), status: 'done', filename, size: Buffer.byteLength(content) };
   } catch (err: any) {
     await job.update({ status: 'failed', error: String(err?.message || err) });

@@ -281,6 +281,8 @@ export interface EventInput {
   source?: 'local' | 'ics';
   externalUid?: string;
   feedId?: number;
+  /** 备份恢复用：源记录 uid（与 projects/tasks/notes/inbox 的 legacyId 语义一致） */
+  legacyId?: string | null;
 }
 
 export async function createEvent(ctx: Ctx, input: EventInput, tx?: Transaction) {
@@ -332,6 +334,7 @@ export async function createEvent(ctx: Ctx, input: EventInput, tx?: Transaction)
         seriesUid: (rule.type ?? 'none') !== 'none' ? uid : null,
         reminderAt,
         reminderOffset,
+        legacyId: input.legacyId ?? null,
         revision: 1,
       },
       { transaction: trx }
