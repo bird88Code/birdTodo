@@ -1,0 +1,244 @@
+export interface ApiErrorShape {
+  code: string;
+  message: string;
+  fields?: Record<string, string>;
+  details?: any;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  fields?: Record<string, string>;
+  details?: any;
+  constructor(status: number, body: ApiErrorShape) {
+    super(body?.message || '请求失败');
+    this.status = status;
+    this.code = body?.code || 'error';
+    this.fields = body?.fields;
+    this.details = body?.details;
+  }
+}
+
+const BASE = '/api/v1/workbench';
+
+let sessionExpiredHandler: (() => void) | null = null;
+export function onSessionExpired(fn: () => void) {
+  sessionExpiredHandler = fn;
+}
+
+async function parse(res: Response) {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+export async function apiFetch<T = any>(
+  path: string,
+  options: { method?: string; body?: unknown; query?: Record<string, unknown> } = {}
+): Promise<T> {
+  const url = new URL(`${BASE}${path}`, window.location.origin);
+  if (options.query) {
+    for (const [key, value] of Object.entries(options.query)) {
+      if (value === undefined || value === null || value === '') continue;
+      url.searchParams.set(key, String(value));
+    }
+  }
+  const headers: Record<string, string> = {};
+  let body: BodyInit | undefined;
+  if (options.body instanceof FormData) {
+    body = options.body;
+  } else if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(options.body);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url.toString(), {
+      method: options.method || (body ? 'POST' : 'GET'),
+      headers,
+      body,
+      credentials: 'include',
+    });
+  } catch (err) {
+    throw new ApiError(0, { code: 'offline', message: '网络不可用，操作已进入待同步队列' });
+  }
+
+  if (res.status === 401) {
+    sessionExpiredHandler?.();
+    throw new ApiError(401, { code: 'unauthorized', message: '会话已失效，请重新登录' });
+  }
+  if (!res.ok) {
+    const parsed = (await parse(res)) as ApiErrorShape;
+    throw new ApiError(res.status, parsed || { code: 'error', message: `请求失败（${res.status}）` });
+  }
+  if (res.status === 204) return null as T;
+  return (await parse(res)) as T;
+}
+
+export const api = {
+  get: <T = any>(path: string, query?: Record<string, unknown>) => apiFetch<T>(path, { query }),
+  post: <T = any>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'POST', body }),
+  patch: <T = any>(path: string, body?: unknown) => apiFetch<T>(path, { method: 'PATCH', body }),
+  del: <T = any>(path: string, query?: Record<string, unknown>) => apiFetch<T>(path, { method: 'DELETE', query }),
+};
+
+export interface Task {
+  uid: string;
+  name: string;
+  note: string;
+  status: string;
+  statusCode: number;
+  statusLabel: string;
+  priority: 'low' | 'medium' | 'high';
+  tags: string[];
+  projectUid: string | null;
+  parentUid: string | null;
+  isChecklistItem: boolean;
+  startDate: string | null;
+  startTime: string | null;
+  startHasTime: boolean;
+  startAt: string | null;
+  dueDate: string | null;
+  dueTime: string | null;
+  dueHasTime: boolean;
+  dueAt: string | null;
+  reminderOffset: string | null;
+  reminderAt: string | null;
+  recurrence: {
+    type: string;
+    interval: number | null;
+    weekdays: number[] | null;
+    monthDay: number | null;
+    weekOfMonth: number | null;
+    weekday: number | null;
+    endDate: string | null;
+    completionBased?: boolean;
+  };
+  deliveryAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  deletedAt: string | null;
+  revision: number;
+  isOverdue?: boolean;
+  sameDayDue?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  subtasks?: Task[];
+  checklist?: Task[];
+  occurrences?: { occurrenceKey: string; plannedFor: string | null; completedAt: string | null }[];
+  recurrencePreview?: string[];
+}
+
+export interface Project {
+  uid: string;
+  name: string;
+  description: string;
+  status: string;
+  type: 'delivery' | 'ongoing';
+  nextStepText: string;
+  nextTaskUid: string | null;
+  nextStep?: { uid: string | null; name: string } | null;
+  wipLimit: number | null;
+  pinned: boolean;
+  pinOrder: number;
+  archivedAt: string | null;
+  openCount?: number;
+  reviewCount?: number;
+  doneCount?: number;
+  progress?: number;
+  overdueCount?: number;
+  revision: number;
+  lastReviewAt?: string | null;
+  nextReviewAt?: string | null;
+  reviewCadenceDays?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface InboxItem {
+  uid: string;
+  title: string;
+  content: string;
+  link: string | null;
+  attachments: any[];
+  tags: string[];
+  status: 'inbox' | 'archived' | 'converted';
+  pinned: boolean;
+  convertedType: string | null;
+  convertedUid: string | null;
+  displayTitle?: string;
+  links?: { targetType: string; targetUid: string }[];
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Note {
+  uid: string;
+  title: string;
+  bodyMarkdown: string;
+  noteType: string;
+  projectUid: string | null;
+  groupName: string | null;
+  groupOrder: number;
+  currentRevision: number;
+  revision: number;
+  templateKey?: string | null;
+  sourceRefs?: unknown[];
+  createdAt?: string;
+  updatedAt: string;
+}
+
+export interface CalendarEvent {
+  uid: string;
+  title: string;
+  description?: string;
+  location?: string;
+  allDay: boolean;
+  startAt: string;
+  endAt: string | null;
+  startDate: string;
+  startTime: string | null;
+  endDate?: string | null;
+  endTime?: string | null;
+  source: string;
+  projectUid: string | null;
+  recurrence?: any;
+  exception?: any;
+  reminderOffset?: string | null;
+  reminderAt?: string | null;
+  editable?: boolean;
+  occurrenceDate?: string;
+  continuesFrom?: boolean;
+  continuesTo?: boolean;
+  revision: number;
+}
+
+export interface CalendarItem {
+  kind: 'task' | 'task_due' | 'task_projection' | 'event' | 'feed_event';
+  date: string;
+  hasTime: boolean;
+  time: string | null;
+  task?: Task;
+  event?: any;
+  feedUid?: string;
+  feedName?: string;
+  color?: string;
+  editable: boolean;
+  isDueMarker: boolean;
+}
+
+export interface TodayPayload {
+  date: string;
+  timezone: string;
+  overdue: Task[];
+  plannedToday: Task[];
+  completedToday: Task[];
+  events: CalendarEvent[];
+  counts: { overdue: number; today: number; completed: number; events: number };
+}
