@@ -42,6 +42,14 @@ export function TaskRow({
   const { user, toast, bumpRefresh } = useApp();
   const navigate = useNavigate();
   const [busy, setBusy] = React.useState(false);
+  // 勾选完成 / 改期后保留 6 秒的一键撤销（规格 §3.2：任务勾选与改期可撤回）
+  const [undo, setUndo] = React.useState<{ mutate: () => Promise<unknown>; label: string } | null>(null);
+
+  React.useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   const run = async (type: any, payload: any, label: string) => {
     if (!user) return;
@@ -62,17 +70,42 @@ export function TaskRow({
       });
       onChanged();
       bumpRefresh();
+      return res;
     } catch (err: any) {
       toast({ title: '操作失败', description: err?.message, tone: 'error' });
+      return null;
     } finally {
       setBusy(false);
     }
   };
 
+  /** 生成撤销动作：勾选完成→重新打开；改期/安排到今天/取消日期→恢复原排期 */
+  const undoFor = (type: any, payload: any, label: string) => {
+    if (type === 'task.transition' && payload.action === 'complete') {
+      setUndo({
+        label: `已完成「${task.name.slice(0, 12)}」`,
+        mutate: () => run('task.transition', { uid: task.uid, action: 'reopen' }, '已撤销完成'),
+      });
+      return;
+    }
+    if (type === 'task.update' && 'start' in payload) {
+      if (task.startDate === (payload.start ?? null)) return; // 日期没实际变化，不用撤
+      setUndo({
+        label: payload.start ? `已把排期改到 ${payload.start.slice(5)}` : '已取消日期',
+        mutate: () => run('task.update', { uid: task.uid, start: task.startDate }, '已撤销改期'),
+      });
+    }
+  };
+
+  const runWithUndo = async (type: any, payload: any, label: string) => {
+    undoFor(type, payload, label);
+    await run(type, payload, label);
+  };
+
   const toggle = () =>
     task.status === 'done'
       ? run('task.transition', { uid: task.uid, action: 'reopen', baseRevision: task.revision }, '已重新打开')
-      : run('task.transition', { uid: task.uid, action: 'complete', baseRevision: task.revision, cascadeSubtasks: true }, '已完成');
+      : runWithUndo('task.transition', { uid: task.uid, action: 'complete', baseRevision: task.revision, cascadeSubtasks: true }, '已完成');
 
   const today = new Date().toISOString().slice(0, 10);
   const dueLabel = task.dueDate ? task.dueDate.slice(5) : null;
@@ -147,6 +180,18 @@ export function TaskRow({
               #{tag}
             </button>
           ))}
+          {undo ? (
+            <button
+              type="button"
+              onClick={() => {
+                setUndo(null);
+                void undo.mutate();
+              }}
+              className="ml-auto inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+            >
+              <Undo2 className="size-3" /> 撤销（{undo.label}）
+            </button>
+          ) : null}
         </div>
       </div>
       <DropdownMenu>
@@ -161,7 +206,7 @@ export function TaskRow({
             <Pencil className="size-4" /> 打开详情
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => run('task.update', { uid: task.uid, start: today, baseRevision: task.revision }, '已安排到今天')}>
+          <DropdownMenuItem onSelect={() => runWithUndo('task.update', { uid: task.uid, start: today, baseRevision: task.revision }, '已安排到今天')}>
             <Pin className="size-4" /> 安排到今天
           </DropdownMenuItem>
           <DropdownMenuSub>
@@ -169,13 +214,13 @@ export function TaskRow({
               <CalendarClock className="mr-2 size-4" /> 改期
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-44">
-              <DropdownMenuItem onSelect={() => run('task.update', { uid: task.uid, start: tomorrow(today), baseRevision: task.revision }, '已改到明天')}>
+              <DropdownMenuItem onSelect={() => runWithUndo('task.update', { uid: task.uid, start: tomorrow(today), baseRevision: task.revision }, '已改到明天')}>
                 明天
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => run('task.update', { uid: task.uid, start: nextWeek(today), baseRevision: task.revision }, '已改到下周')}>
+              <DropdownMenuItem onSelect={() => runWithUndo('task.update', { uid: task.uid, start: nextWeek(today), baseRevision: task.revision }, '已改到下周')}>
                 下周一
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => run('task.update', { uid: task.uid, start: null, baseRevision: task.revision }, '已取消日期')}>
+              <DropdownMenuItem onSelect={() => runWithUndo('task.update', { uid: task.uid, start: null, baseRevision: task.revision }, '已取消日期')}>
                 取消日期
               </DropdownMenuItem>
             </DropdownMenuSubContent>

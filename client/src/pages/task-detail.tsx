@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock3,
   ExternalLink,
+  EyeOff,
   Flag,
   ListChecks,
   Loader2,
@@ -27,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useApi } from '@/lib/use-api';
 import { Task, Project } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { isoToDateInput } from '@/lib/time';
 import { mutate, newClientUid } from '@/lib/offline';
 
 const REMINDER_OPTIONS = [
@@ -35,6 +37,7 @@ const REMINDER_OPTIONS = [
   { value: '10m', label: '提前 10 分钟' },
   { value: '1h', label: '提前 1 小时' },
   { value: '1d', label: '提前 1 天' },
+  { value: 'at', label: '指定时刻' },
 ];
 
 const RECURRENCE_OPTIONS = [
@@ -47,6 +50,15 @@ const RECURRENCE_OPTIONS = [
 ];
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+/** ISO 时间转 datetime-local 输入值（浏览器本地时区） */
+function toLocalInput(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 function combine(date: string, time: string) {
   if (!date) return null;
@@ -73,8 +85,19 @@ export function TaskDetailPage() {
   const [dueDate, setDueDate] = React.useState('');
   const [dueTime, setDueTime] = React.useState('');
   const [reminderOffset, setReminderOffset] = React.useState('none');
+  const [reminderAt, setReminderAt] = React.useState('');
+  const [deferUntil, setDeferUntil] = React.useState('');
   const [recurrenceType, setRecurrenceType] = React.useState('none');
   const [recurrenceWeekdays, setRecurrenceWeekdays] = React.useState<number[]>([]);
+  const [recurrenceInterval, setRecurrenceInterval] = React.useState('1');
+  const [recurrenceMonthDay, setRecurrenceMonthDay] = React.useState('');
+  const [recurrenceMonthEnd, setRecurrenceMonthEnd] = React.useState(false);
+  const [recurrenceWeekOfMonth, setRecurrenceWeekOfMonth] = React.useState('');
+  const [recurrenceWeekday, setRecurrenceWeekday] = React.useState('');
+  const [recurrenceEndDate, setRecurrenceEndDate] = React.useState('');
+  const [recurrenceEndCount, setRecurrenceEndCount] = React.useState('');
+  const [completionBased, setCompletionBased] = React.useState(false);
+  const [seriesScope, setSeriesScope] = React.useState<'single' | 'future'>('future');
   const [priority, setPriority] = React.useState('medium');
   const [tags, setTags] = React.useState('');
   const [hydrated, setHydrated] = React.useState<string | null>(null);
@@ -92,8 +115,18 @@ export function TaskDetailPage() {
     setDueDate(task.dueDate || '');
     setDueTime(task.dueTime || '');
     setReminderOffset(task.reminderOffset || 'none');
+    setReminderAt(task.reminderOffset === 'at' ? toLocalInput(task.reminderAt) : '');
+    setDeferUntil(isoToDateInput(task.deferUntil, user?.timezone || 'Asia/Shanghai'));
     setRecurrenceType(task.recurrence?.type || 'none');
     setRecurrenceWeekdays(task.recurrence?.weekdays || []);
+    setRecurrenceInterval(String(task.recurrence?.interval ?? 1));
+    setRecurrenceMonthDay(task.recurrence?.monthDay && task.recurrence.monthDay > 0 ? String(task.recurrence.monthDay) : '');
+    setRecurrenceMonthEnd(task.recurrence?.monthDay === -1);
+    setRecurrenceWeekOfMonth(task.recurrence?.weekOfMonth != null ? String(task.recurrence.weekOfMonth) : '');
+    setRecurrenceWeekday(task.recurrence?.weekday != null ? String(task.recurrence.weekday) : '');
+    setRecurrenceEndDate(task.recurrence?.endDate || '');
+    setRecurrenceEndCount(task.recurrence?.endCount != null ? String(task.recurrence.endCount) : '');
+    setCompletionBased(Boolean(task.recurrence?.completionBased));
     setPriority(task.priority || 'medium');
     setTags((task.tags || []).join(', '));
     setHydrated(task.uid + ':' + task.revision);
@@ -103,6 +136,12 @@ export function TaskDetailPage() {
     if (!task || !user) return;
     setBusy(true);
     try {
+      // 改了排期/截止且任务是重复系列时，必须明确「仅这次」还是「这次及以后」
+      const dateChanged =
+        combine(startDate, startTime) !== combine(task.startDate, task.startTime) ||
+        combine(dueDate, dueTime) !== combine(task.dueDate, task.dueTime);
+      const seriesApply = dateChanged && (task.recurrence?.type || 'none') !== 'none';
+
       const res = await mutate(user.id, {
         type: 'task.update',
         entityType: 'task',
@@ -116,7 +155,9 @@ export function TaskDetailPage() {
           projectUid: projectUid === 'none' ? null : projectUid,
           start: combine(startDate, startTime),
           due: combine(dueDate, dueTime),
+          deferUntil: deferUntil || null,
           reminderOffset: reminderOffset === 'none' ? null : reminderOffset,
+          reminderAt: reminderOffset === 'at' && reminderAt ? reminderAt : null,
           priority,
           tags: tags
             .split(',')
@@ -127,9 +168,27 @@ export function TaskDetailPage() {
               ? { type: 'none' }
               : {
                   type: recurrenceType,
-                  interval: 1,
+                  interval: Math.max(1, Number(recurrenceInterval) || 1),
                   weekdays: recurrenceType === 'weekly' && recurrenceWeekdays.length ? recurrenceWeekdays : undefined,
+                  monthDay:
+                    recurrenceType === 'monthly'
+                      ? recurrenceMonthEnd
+                        ? -1
+                        : recurrenceMonthDay
+                        ? Number(recurrenceMonthDay)
+                        : undefined
+                      : undefined,
+                  weekOfMonth:
+                    recurrenceType === 'monthly' && recurrenceWeekOfMonth ? Number(recurrenceWeekOfMonth) : undefined,
+                  weekday:
+                    recurrenceType === 'monthly' && recurrenceWeekOfMonth && recurrenceWeekday !== ''
+                      ? Number(recurrenceWeekday)
+                      : undefined,
+                  endDate: recurrenceEndDate || undefined,
+                  endCount: recurrenceEndCount && Number(recurrenceEndCount) > 0 ? Number(recurrenceEndCount) : undefined,
+                  completionBased,
                 },
+          ...(seriesApply ? { applySeries: seriesScope } : {}),
         },
         optimistic: { kind: 'task', snapshot: { ...task, name: name.trim() } },
       });
@@ -371,9 +430,14 @@ export function TaskDetailPage() {
               <ul className="space-y-1 text-xs">
                 {(task.occurrences ?? []).map((o) => (
                   <li key={o.occurrenceKey} className="flex items-center justify-between rounded bg-muted/50 px-2 py-1">
-                    <span>{o.occurrenceKey}</span>
+                    <span>
+                      {o.occurrenceKey}
+                      {o.exception?.action === 'modified' ? (
+                        <span className="ml-1 text-amber-600">已改期 → {o.exception.to}</span>
+                      ) : null}
+                    </span>
                     <span className={o.completedAt ? 'text-emerald-600' : 'text-muted-foreground'}>
-                      {o.completedAt ? '已完成' : '未完成'}
+                      {o.completedAt ? '已完成' : o.exception ? '已挪走' : '未完成'}
                     </span>
                   </li>
                 ))}
@@ -418,6 +482,16 @@ export function TaskDetailPage() {
             </div>
 
             <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5">
+                <EyeOff className="size-3.5" /> 延后显示
+              </Label>
+              <Input type="date" value={deferUntil} onChange={(e) => setDeferUntil(e.target.value)} />
+              <p className="text-[11px] text-muted-foreground">
+                到这一天之前，任务先从「今天」和「全部待办」里藏起来；搜索和本页仍可访问。
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label>提醒</Label>
               <Select value={reminderOffset} onValueChange={setReminderOffset}>
                 <SelectTrigger>
@@ -431,6 +505,9 @@ export function TaskDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {reminderOffset === 'at' ? (
+                <Input type="datetime-local" value={reminderAt} onChange={(e) => setReminderAt(e.target.value)} />
+              ) : null}
               {task.reminderAt ? (
                 <p className="text-[11px] text-muted-foreground">将在 {new Date(task.reminderAt).toLocaleString()} 提醒</p>
               ) : null}
@@ -452,6 +529,30 @@ export function TaskDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              {recurrenceType !== 'none' && recurrenceType !== 'weekdays' ? (
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-[11px] text-muted-foreground">每</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={99}
+                    className="h-8 w-16"
+                    value={recurrenceInterval}
+                    onChange={(e) => setRecurrenceInterval(e.target.value)}
+                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    {recurrenceType === 'daily'
+                      ? '天一次'
+                      : recurrenceType === 'weekly'
+                      ? '周一次'
+                      : recurrenceType === 'monthly'
+                      ? '月一次'
+                      : '年一次'}
+                  </span>
+                </div>
+              ) : null}
+
               {recurrenceType === 'weekly' ? (
                 <div className="flex flex-wrap gap-1 pt-1">
                   {WEEKDAY_LABELS.map((label, index) => {
@@ -475,7 +576,96 @@ export function TaskDetailPage() {
                   })}
                 </div>
               ) : null}
+
+              {recurrenceType === 'monthly' ? (
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox checked={recurrenceMonthEnd} onCheckedChange={(v) => setRecurrenceMonthEnd(Boolean(v))} />
+                    每月最后一天
+                  </label>
+                  {!recurrenceMonthEnd ? (
+                    <Input
+                      type="number"
+                      min={1}
+                      max={31}
+                      placeholder="几号（留空跟随当前排期）"
+                      value={recurrenceMonthDay}
+                      onChange={(e) => setRecurrenceMonthDay(e.target.value)}
+                    />
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Select value={recurrenceWeekOfMonth || 'none'} onValueChange={(v) => setRecurrenceWeekOfMonth(v === 'none' ? '' : v)}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="第几个星期" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">不按星期</SelectItem>
+                        <SelectItem value="1">第一个星期</SelectItem>
+                        <SelectItem value="2">第二个星期</SelectItem>
+                        <SelectItem value="3">第三个星期</SelectItem>
+                        <SelectItem value="4">第四个星期</SelectItem>
+                        <SelectItem value="-1">最后一个星期</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={recurrenceWeekday === '' ? 'none' : recurrenceWeekday}
+                      onValueChange={(v) => setRecurrenceWeekday(v === 'none' ? '' : v)}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="星期几" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">—</SelectItem>
+                        {WEEKDAY_LABELS.map((label, index) => (
+                          <SelectItem key={label} value={String(index)}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex items-center gap-2 pt-1">
+                <span className="whitespace-nowrap text-[11px] text-muted-foreground">结束日期</span>
+                <Input type="date" value={recurrenceEndDate} onChange={(e) => setRecurrenceEndDate(e.target.value)} />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <span className="whitespace-nowrap text-[11px] text-muted-foreground">结束次数</span>
+                <Input
+                  type="number"
+                  min={1}
+                  className="w-24"
+                  placeholder="不限"
+                  value={recurrenceEndCount}
+                  onChange={(e) => setRecurrenceEndCount(e.target.value)}
+                />
+                <span className="text-[11px] text-muted-foreground">累计完成这么多次后结束</span>
+              </div>
+
+              <label className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                <Checkbox checked={completionBased} onCheckedChange={(v) => setCompletionBased(Boolean(v))} />
+                完成后再算下一次
+              </label>
             </div>
+
+            {task.recurrence?.type && task.recurrence.type !== 'none' ? (
+              <div className="space-y-1.5">
+                <Label>改期范围</Label>
+                <Select value={seriesScope} onValueChange={(v) => setSeriesScope(v as 'single' | 'future')}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="single">仅这次</SelectItem>
+                    <SelectItem value="future">这次及以后</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-muted-foreground">改动排期或截止时按这个范围生效。</p>
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <Label className="flex items-center gap-1.5">

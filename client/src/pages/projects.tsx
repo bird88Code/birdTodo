@@ -27,6 +27,7 @@ export function ProjectsPage() {
   const { refreshKey, bumpRefresh, toast, reloadPinned } = useApp();
   const [status, setStatus] = React.useState<string>('all');
   const [type, setType] = React.useState<string>('all');
+  const [areaId, setAreaId] = React.useState<string>('all');
   const [sort, setSort] = React.useState<string>('updated');
   const [archived, setArchived] = React.useState(false);
   const [layout, setLayout] = React.useState<'grid' | 'list'>('grid');
@@ -34,9 +35,17 @@ export function ProjectsPage() {
 
   const res = useApi<{ items: Project[] }>(
     '/projects',
-    { status: status === 'all' ? undefined : status, type: type === 'all' ? undefined : type, sort, includeArchived: archived, limit: 60 },
-    [status, type, sort, archived, refreshKey]
+    {
+      status: status === 'all' ? undefined : status,
+      type: type === 'all' ? undefined : type,
+      areaId: areaId === 'all' ? undefined : areaId,
+      sort,
+      includeArchived: archived,
+      limit: 60,
+    },
+    [status, type, areaId, sort, archived, refreshKey]
   );
+  const areasRes = useApi<{ items: { id: number; name: string }[] }>('/areas', undefined, [refreshKey]);
 
   const items = res.data?.items ?? [];
 
@@ -88,6 +97,19 @@ export function ProjectsPage() {
             <SelectItem value="all">全部类型</SelectItem>
             <SelectItem value="delivery">有明确交付</SelectItem>
             <SelectItem value="ongoing">长期维护</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={areaId} onValueChange={setAreaId}>
+          <SelectTrigger className="h-8 w-[8.5rem] text-xs">
+            <SelectValue placeholder="全部领域" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部领域</SelectItem>
+            {(areasRes.data?.items ?? []).map((area) => (
+              <SelectItem key={area.id} value={String(area.id)}>
+                {area.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={setSort}>

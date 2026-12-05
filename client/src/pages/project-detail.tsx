@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   Archive,
   ArchiveRestore,
   ArrowRight,
@@ -276,6 +277,15 @@ export function ProjectDetailPage() {
               )}
             </section>
 
+            {project.riskNote ? (
+              <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-950/40">
+                <h2 className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-amber-900 dark:text-amber-200">
+                  <AlertTriangle className="size-4" /> 风险与待确认事项
+                </h2>
+                <p className="whitespace-pre-wrap text-sm text-amber-900/90 dark:text-amber-100/90">{project.riskNote}</p>
+              </section>
+            ) : null}
+
             <section className="rounded-xl border bg-card p-4">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-medium">待办（{openTasks.length}）</h2>
@@ -540,6 +550,7 @@ function ProjectEditDialog({
   const [status, setStatus] = React.useState(project.status);
   const [wipLimit, setWipLimit] = React.useState(project.wipLimit ? String(project.wipLimit) : '');
   const [nextStepText, setNextStepText] = React.useState(project.nextStepText || '');
+  const [riskNote, setRiskNote] = React.useState(project.riskNote || '');
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -550,6 +561,7 @@ function ProjectEditDialog({
     setStatus(project.status);
     setWipLimit(project.wipLimit ? String(project.wipLimit) : '');
     setNextStepText(project.nextStepText || '');
+    setRiskNote(project.riskNote || '');
   }, [open, project]);
 
   const save = async () => {
@@ -563,6 +575,7 @@ function ProjectEditDialog({
         status,
         wipLimit: wipLimit ? Number(wipLimit) : null,
         nextStepText: nextStepText || null,
+        riskNote: riskNote.trim() || null,
       });
       toast({ title: '项目已更新', tone: 'success' });
       onSaved();
@@ -618,6 +631,16 @@ function ProjectEditDialog({
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="project-risk">风险与待确认事项</Label>
+            <Textarea
+              id="project-risk"
+              rows={3}
+              value={riskNote}
+              onChange={(e) => setRiskNote(e.target.value)}
+              placeholder="客户还没拍板的口径、依赖的外部资源、需要确认的费用……在概览里会一直亮着。"
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">

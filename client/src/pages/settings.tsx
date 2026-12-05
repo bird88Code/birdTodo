@@ -13,6 +13,7 @@ import {
   Loader2,
   RefreshCw,
   Sparkles,
+  SunMoon,
   Trash2,
   Upload,
   UserRound,
@@ -28,6 +29,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useApi } from '@/lib/use-api';
+import { applyTheme, loadTheme, saveTheme, type Theme } from '@/lib/theme';
 
 const TIMEZONES = [
   'Asia/Shanghai',
@@ -91,6 +93,7 @@ export function SettingsPage() {
       </header>
 
       <ProfileSection />
+      <AppearanceSection />
       <PasswordSection />
       <AiSection />
       <NotificationSection status={statusRes.data} />
@@ -189,6 +192,34 @@ function ProfileSection() {
         <Button size="sm" onClick={save} disabled={busy}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : null} 保存资料
         </Button>
+      </div>
+    </SectionCard>
+  );
+}
+
+function AppearanceSection() {
+  const [theme, setTheme] = React.useState<Theme>(() => loadTheme());
+
+  const change = (value: Theme) => {
+    setTheme(value);
+    saveTheme(value);
+    applyTheme(value);
+  };
+
+  return (
+    <SectionCard icon={SunMoon} title="外观" description="明暗主题只存在本机浏览器里，不随账号同步。">
+      <div className="space-y-1.5">
+        <Label>主题</Label>
+        <Select value={theme} onValueChange={(v) => change(v as Theme)}>
+          <SelectTrigger className="sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="system">跟随系统</SelectItem>
+            <SelectItem value="light">浅色</SelectItem>
+            <SelectItem value="dark">深色</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
     </SectionCard>
   );
@@ -662,6 +693,7 @@ function DataSection({
           <div className="flex flex-wrap gap-2">
             {[
               { kind: 'workspace_json', label: '完整备份 JSON' },
+              { kind: 'workspace_zip', label: '完整备份 ZIP（含附件）' },
               { kind: 'tasks_csv', label: '全部待办 CSV' },
               { kind: 'calendar_ics', label: '近 30 天日程 ICS' },
             ].map((item) => (
@@ -731,8 +763,19 @@ function DataSection({
               <p className="font-medium">
                 预览：{preview.preview.kind} · 可导入 {preview.preview.willImport || preview.preview.rows?.length || 0} 条
               </p>
+              {preview.preview.kind === 'workspace_json' ? (
+                <p className="mt-1 text-muted-foreground">
+                  与现有数据比对：预计新建 {preview.preview.willCreate ?? 0} 条，已存在跳过{' '}
+                  {preview.preview.willSkip ?? 0} 条。
+                </p>
+              ) : null}
               {preview.preview.errors?.length ? (
                 <p className="mt-1 text-destructive">有 {preview.preview.errors.length} 处需要修正</p>
+              ) : null}
+              {preview.preview.unknownFields?.length ? (
+                <p className="mt-1 text-amber-700 dark:text-amber-400">
+                  识别不了的列（导入时会忽略）：{preview.preview.unknownFields.join('、')}
+                </p>
               ) : null}
               <ul className="mt-1 max-h-32 space-y-0.5 overflow-auto text-muted-foreground">
                 {(preview.preview.rows ?? []).slice(0, 8).map((row: any, index: number) => (
@@ -753,6 +796,9 @@ function DataSection({
               {applied ? (
                 <p className="mt-2 text-emerald-700">
                   已写入：{applied.report?.created ?? 0} 条；跳过：{applied.report?.skipped ?? 0} 条
+                  {applied.report?.unknownFields?.length
+                    ? `；忽略的未知列：${applied.report.unknownFields.join('、')}`
+                    : ''}
                 </p>
               ) : null}
             </div>
@@ -775,8 +821,8 @@ function DataSection({
               <Cloud className="size-3.5" /> 恢复方式
             </p>
             <p className="mt-1">
-              用「工作台备份 JSON」导入即可；同 uid 的记录会更新，不会重复。数据库层面可用 <code>pg_dump</code> /{' '}
-              <code>pg_restore</code>，步骤见仓库 docs/DEPLOY.md。
+              用「工作台备份 JSON」导入即可；导入前会先预览比对，已存在同源 uid 的记录会被跳过，不会重复写入。数据库层面可用{' '}
+              <code>pg_dump</code> / <code>pg_restore</code>，步骤见仓库 docs/DEPLOY.md。
             </p>
           </div>
         </div>

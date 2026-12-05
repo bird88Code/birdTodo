@@ -107,6 +107,7 @@ export interface Task {
   dueTime: string | null;
   dueHasTime: boolean;
   dueAt: string | null;
+  deferUntil: string | null;
   reminderOffset: string | null;
   reminderAt: string | null;
   recurrence: {
@@ -117,6 +118,7 @@ export interface Task {
     weekOfMonth: number | null;
     weekday: number | null;
     endDate: string | null;
+    endCount?: number | null;
     completionBased?: boolean;
   };
   deliveryAt: string | null;
@@ -130,7 +132,13 @@ export interface Task {
   updatedAt?: string;
   subtasks?: Task[];
   checklist?: Task[];
-  occurrences?: { occurrenceKey: string; plannedFor: string | null; completedAt: string | null }[];
+  occurrences?: {
+    occurrenceKey: string;
+    plannedFor: string | null;
+    completedAt: string | null;
+    skippedAt?: string | null;
+    exception?: { action: string; from: string; to: string } | null;
+  }[];
   recurrencePreview?: string[];
 }
 
@@ -156,6 +164,7 @@ export interface Project {
   lastReviewAt?: string | null;
   nextReviewAt?: string | null;
   reviewCadenceDays?: number | null;
+  riskNote?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
