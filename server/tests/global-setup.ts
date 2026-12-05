@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import './pg-env';
-import { TEST_DB } from './pg-env';
+import { TEST_DB, TEST_EXTERNAL_PG } from './pg-env';
 import {
   embeddedDataDir,
   isClusterRunning,
@@ -95,6 +95,31 @@ function quarantineCluster(): string | null {
 }
 
 export default async function setup() {
+  // 纯前端用例（client/tests）不需要数据库：命令行只筛了 client/tests（npm run test:ui）
+  // 或显式 TEST_SKIP_PG=1 时跳过测试集群，其余照常起库。
+  const argv = process.argv.join(' ');
+  const onlyClientTests = argv.includes('client/tests') && !argv.includes('server/tests');
+  if (process.env.TEST_SKIP_PG === '1' || onlyClientTests) {
+    console.log('[pg] 本轮只跑前端用例，跳过测试集群');
+    return async () => undefined;
+  }
+
+  // CI 路径：postgres 由外部提供（GitHub Actions service 容器），这里只跑迁移，
+  // 不启动 embedded 实例，收尾也只关闭连接池、不碰库。
+  if (TEST_EXTERNAL_PG) {
+    const { runMigrations } = await import('../src/db/migrate');
+    await runMigrations((msg) => console.log(msg));
+    const { sequelize } = await import('../src/db/models');
+    return async () => {
+      try {
+        await sequelize.close();
+      } catch {
+        // ignore
+      }
+      console.log('[pg] 外部测试库收尾完成（连接池已关闭）');
+    };
+  }
+
   // 测试库不需要 durability，而本机的 fsync 慢到 checkpoint 都跑不完（详见
   // `src/db/embedded.ts` 的 startFlags 注释）。关掉 fsync 后用例与收尾都是秒级。
   process.env.PG_FAST_IO = '1';

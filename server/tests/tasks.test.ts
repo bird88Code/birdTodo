@@ -287,6 +287,175 @@ describe('AC-18 / AC-19 重复规则与时间边界', () => {
   });
 });
 
+describe('重复任务改期范围（仅这次 / 这次及以后）', () => {
+  it('仅这次：写例外记录，规则与系列锚点不动，下一次仍按原节奏', async () => {
+    const c = api(app, ctx.token);
+    const created = await c.post('/api/v1/workbench/tasks', {
+      name: '每两天对账',
+      start: today,
+      recurrence: { type: 'daily', interval: 2 },
+    });
+    const uid = created.body.task.uid as string;
+
+    const moved = await c.patch(`/api/v1/workbench/tasks/${uid}`, {
+      start: addDaysString(today, 1),
+      applySeries: 'single',
+      baseRevision: created.body.task.revision,
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.startDate).toBe(addDaysString(today, 1));
+
+    const detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    const exceptionRecord = (detail.body.occurrences as any[]).find((o) => o.exception?.action === 'modified');
+    expect(exceptionRecord).toBeTruthy();
+    expect(exceptionRecord.occurrenceKey).toBe(today);
+    expect(exceptionRecord.exception.from).toBe(today);
+    expect(exceptionRecord.exception.to).toBe(addDaysString(today, 1));
+
+    // 完成「仅这次」改期后的实例：锚点未动，下一次仍是原节奏的 +2
+    const done = await c.post(`/api/v1/workbench/tasks/${uid}/complete`, { baseRevision: moved.body.revision });
+    expect(done.status).toBe(200);
+    expect(done.body.startDate).toBe(addDaysString(today, 2));
+  });
+
+  it('这次及以后：系列锚点推进到新日期，下一次从新位置对齐', async () => {
+    const c = api(app, ctx.token);
+    const created = await c.post('/api/v1/workbench/tasks', {
+      name: '每两天巡检',
+      start: today,
+      recurrence: { type: 'daily', interval: 2 },
+    });
+    const uid = created.body.task.uid as string;
+
+    const moved = await c.patch(`/api/v1/workbench/tasks/${uid}`, {
+      start: addDaysString(today, 1),
+      applySeries: 'future',
+      baseRevision: created.body.task.revision,
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.startDate).toBe(addDaysString(today, 1));
+
+    const detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    expect((detail.body.occurrences as any[]).some((o) => o.exception?.action === 'modified')).toBe(false);
+
+    // 锚点推进后，下一次从新位置起每两天：+3 而不是 +2
+    const done = await c.post(`/api/v1/workbench/tasks/${uid}/complete`, { baseRevision: moved.body.revision });
+    expect(done.status).toBe(200);
+    expect(done.body.startDate).toBe(addDaysString(today, 3));
+  });
+});
+
+describe('延后显示（defer_until）', () => {
+  it('延后到明天的任务先从今天与全部待办隐藏，清空或过期后自动回来', async () => {
+    const c = api(app, ctx.token);
+    const tomorrow = addDaysString(today, 1);
+    const created = await c.post('/api/v1/workbench/tasks', {
+      name: '写 11 月复盘',
+      due: today,
+      deferUntil: tomorrow,
+    });
+    expect(created.status).toBe(201);
+    const uid = created.body.task.uid as string;
+    // deferUntil 序列化为 ISO（UTC）：按账号时区（Asia/Shanghai）取自然日比较
+    const deferDay = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(created.body.task.deferUntil));
+    expect(deferDay).toBe(tomorrow);
+
+    // 主动视图（默认未完成列表与今天页）都不出现；详情仍可访问
+    const list = await c.get('/api/v1/workbench/tasks');
+    expect(list.body.items.map((t: any) => t.uid)).not.toContain(uid);
+    const todayRes = await c.get(`/api/v1/workbench/today?date=${today}`);
+    expect(todayRes.body.plannedToday.map((t: any) => t.uid)).not.toContain(uid);
+    const detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    expect(detail.status).toBe(200);
+
+    // 清空延后 → 回到主动视图
+    const cleared = await c.patch(`/api/v1/workbench/tasks/${uid}`, { deferUntil: null });
+    expect(cleared.status).toBe(200);
+    const listAfter = await c.get('/api/v1/workbench/tasks');
+    expect(listAfter.body.items.map((t: any) => t.uid)).toContain(uid);
+    const todayAfter = await c.get(`/api/v1/workbench/today?date=${today}`);
+    expect(todayAfter.body.plannedToday.map((t: any) => t.uid)).toContain(uid);
+
+    // 延后时刻已过（昨天）→ 不隐藏
+    const past = await c.patch(`/api/v1/workbench/tasks/${uid}`, { deferUntil: addDaysString(today, -1) });
+    expect(past.status).toBe(200);
+    const listPast = await c.get('/api/v1/workbench/tasks');
+    expect(listPast.body.items.map((t: any) => t.uid)).toContain(uid);
+  });
+});
+
+describe('重复任务结束次数（endCount）', () => {
+  it('累计完成次数达到上限后系列结束：父任务置完成，不再推进下一次', async () => {
+    const c = api(app, ctx.token);
+    const created = await c.post('/api/v1/workbench/tasks', {
+      name: '连续打卡两天',
+      start: today,
+      recurrence: { type: 'daily', interval: 1, endCount: 2 },
+    });
+    expect(created.status).toBe(201);
+    const uid = created.body.task.uid as string;
+    expect(created.body.task.recurrence.endCount).toBe(2);
+
+    // 第一次完成 → 系列正常推进到明天，只记 1 个实例
+    await c.post('/api/v1/workbench/sync/mutations', {
+      mutations: [
+        {
+          mutationId: 'm-endcount-1',
+          type: 'task.transition',
+          payload: { uid, action: 'complete', baseRevision: created.body.task.revision },
+        },
+      ],
+    });
+    let detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    expect(detail.body.statusCode).not.toBe(2);
+    expect(detail.body.occurrences).toHaveLength(1);
+
+    // 第二次完成 → 已完成 2 次，达到 endCount，系列结束
+    await c.post('/api/v1/workbench/sync/mutations', {
+      mutations: [
+        {
+          mutationId: 'm-endcount-2',
+          type: 'task.transition',
+          payload: { uid, action: 'complete', baseRevision: detail.body.revision },
+        },
+      ],
+    });
+    detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    expect(detail.body.statusCode).toBe(2);
+    expect(detail.body.completedAt).toBeTruthy();
+    expect(detail.body.occurrences).toHaveLength(2);
+    expect(detail.body.recurrencePreview).toHaveLength(0);
+  });
+
+  it('不设置 endCount 的重复任务完成时不结束，照常推进（回归保护）', async () => {
+    const c = api(app, ctx.token);
+    const created = await c.post('/api/v1/workbench/tasks', {
+      name: '每天晨会',
+      start: today,
+      recurrence: { type: 'daily', interval: 1 },
+    });
+    const uid = created.body.task.uid as string;
+    await c.post('/api/v1/workbench/sync/mutations', {
+      mutations: [
+        {
+          mutationId: 'm-endcount-none',
+          type: 'task.transition',
+          payload: { uid, action: 'complete', baseRevision: created.body.task.revision },
+        },
+      ],
+    });
+    const detail = await c.get(`/api/v1/workbench/tasks/${uid}`);
+    expect(detail.body.statusCode).not.toBe(2);
+    expect(detail.body.occurrences).toHaveLength(1);
+    expect(detail.body.recurrencePreview).toHaveLength(3);
+  });
+});
+
 describe('AC-25 版本冲突（同一任务两端修改）', () => {
   it('第二次写入带旧版本时返回 409 与当前服务器版本', async () => {
     const c = api(app, ctx.token);
@@ -324,9 +493,12 @@ describe('AC-20 提醒排期与改期撤销', () => {
     const c = api(app, ctx.token);
     const firstDay = addDaysString(today, 1);
 
+    // 用带时刻的开始（明天 09:00）而不是全天：全天 00:00 提前 1h 的提醒会落在
+    // 「今天 23:00」，scheduleReminder 对过期 5 分钟以上的计划不创建——
+    // 23:05 之后跑测试必然踩空（2026-12-05 23:20 实测挂过一次）。
     const created = await c.post('/api/v1/workbench/tasks', {
       name: '改期检查',
-      start: firstDay,
+      start: { date: firstDay, time: '09:00' },
       reminderOffset: '1h',
     });
     expect(created.status).toBe(201);
@@ -341,7 +513,7 @@ describe('AC-20 提醒排期与改期撤销', () => {
     expect(beforeRows[0].fireAt).toBe(firstFire);
 
     const secondDay = addDaysString(today, 2);
-    const moved = await c.patch(`/api/v1/workbench/tasks/${uid}`, { start: secondDay });
+    const moved = await c.patch(`/api/v1/workbench/tasks/${uid}`, { start: { date: secondDay, time: '09:00' } });
     expect(moved.status).toBe(200);
     const secondFire = moved.body.reminderAt as string | null;
     expect(secondFire).toBeTruthy();
@@ -360,5 +532,50 @@ describe('AC-20 提醒排期与改期撤销', () => {
     const up = upcoming.filter((r) => r.subjectUid === uid);
     expect(up).toHaveLength(1);
     expect(up[0].fireAt).toBe(secondFire);
+  });
+});
+
+describe('项目领域筛选', () => {
+  it('按领域过滤项目总览：只返回属于该领域的项目', async () => {
+    const c = api(app, ctx.token);
+    const area = await c.post('/api/v1/workbench/areas', { name: '内容电商' });
+    expect(area.status).toBe(201);
+    const areaId = area.body.id as number;
+
+    const inArea = await c.post('/api/v1/workbench/projects', { name: '视频带货试跑', type: 'ongoing', areaId });
+    const noArea = await c.post('/api/v1/workbench/projects', { name: '像素农场小游戏', type: 'delivery' });
+    expect(inArea.status).toBe(201);
+    expect(noArea.status).toBe(201);
+
+    const filtered = await c.get(`/api/v1/workbench/projects?areaId=${areaId}`);
+    expect(filtered.status).toBe(200);
+    const names = filtered.body.items.map((p: any) => p.name);
+    expect(names).toContain('视频带货试跑');
+    expect(names).not.toContain('像素农场小游戏');
+
+    const all = await c.get('/api/v1/workbench/projects');
+    expect(all.body.items.map((p: any) => p.name)).toContain('像素农场小游戏');
+  });
+});
+
+describe('AC-19 夏令时边界（America/New_York）', () => {
+  it('春季提前：2027-03-14 全天截止落在 EST 00:00（05:00Z）；秋季回拨：2027-11-07 落在 EDT 00:00（04:00Z）', async () => {
+    const c = api(app, ctx.token);
+
+    const tz = await c.patch('/api/v1/workbench/auth/me', { timezone: 'America/New_York' });
+    expect(tz.status).toBe(200);
+    expect(tz.body.user.timezone).toBe('America/New_York');
+
+    // 全天截止落当天 23:59:59.999。春令时开始日的这一天末已是 EDT（UTC-4）→ 03:59:59.999Z（次日）
+    const spring = await c.post('/api/v1/workbench/tasks', { name: '春季边界', due: '2027-03-14' });
+    expect(spring.body.task.dueAt).toBe('2027-03-15T03:59:59.999Z');
+
+    // 秋令时结束日的这一天末已是 EST（UTC-5）→ 04:59:59.999Z（次日）；切换发生在当天 02:00
+    const fall = await c.post('/api/v1/workbench/tasks', { name: '秋季边界', due: '2027-11-07' });
+    expect(fall.body.task.dueAt).toBe('2027-11-08T04:59:59.999Z');
+
+    // 两个日期在各自时区的自然日都保持 2027-03-14 / 2027-11-07
+    expect(spring.body.task.dueDate).toBe('2027-03-14');
+    expect(fall.body.task.dueDate).toBe('2027-11-07');
   });
 });

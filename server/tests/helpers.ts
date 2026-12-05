@@ -56,7 +56,17 @@ export function api(app: Express, token: string) {
 }
 
 export function isoDate(date: Date) {
-  return date.toISOString().slice(0, 10);
+  // 按账号默认时区（Asia/Shanghai，注册默认值）取自然日。
+  // 不能用 toISOString（UTC 口径）：CST 0 点之后 UTC 日期落后一天，
+  // `today` 与服务端「今天」错位，/today 与 defer_until 用例必挂
+  // （2026-12-06 00:37 实测挂 3 条：AC-06、延后显示、AC-35 场景）。
+  // 测试套件整体假设 CST；显式跨时区用例（AC-19 夏令时）自带固定日期，不走这里。
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
 export function addDaysString(date: string, days: number) {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { getApp, resetDatabase, createUser, api, isoDate, addDaysString } from './helpers';
+import { readZipEntries } from '../src/lib/zip';
 
 const app = await getApp();
 const today = isoDate(new Date());
@@ -384,13 +385,23 @@ describe('AC-32 / AC-33 导入、导出与备份恢复', () => {
     expect(again.body.report.created).toBe(applied.body.report.created);
   });
 
-  it('完整备份导出后可在另一个账号恢复任务、项目、资料与灵感', async () => {
+  it('完整备份导出后可在另一个账号恢复任务、项目、资料、灵感与日历事件', async () => {
     const c = api(app, ctx.token);
     const project = await c.post('/api/v1/workbench/projects', { name: '待恢复项目' });
     const projectUid = project.body.project.uid as string;
     await c.post('/api/v1/workbench/tasks', { name: '待恢复任务', projectUid, due: today });
     await c.post('/api/v1/workbench/notes', { projectUid, title: '待恢复资料', bodyMarkdown: '## 内容\n原文' });
     await c.post('/api/v1/workbench/inbox', { content: '待恢复灵感' });
+    // 日历事件（带提醒偏移）——2026-12-06 之前备份恢复会把它弄丢
+    const ev = await c.post('/api/v1/workbench/calendar/events', {
+      title: '待恢复日程',
+      start: { date: today, time: '20:00' },
+      allDay: false,
+      projectUid,
+      reminderOffset: '1h',
+    });
+    expect(ev.status).toBe(201);
+    const evStart = ev.body.startAt as string;
 
     const exportJob = await c.post('/api/v1/workbench/exports', { kind: 'workspace_json' });
     expect(exportJob.status).toBe(201);
@@ -419,6 +430,124 @@ describe('AC-32 / AC-33 导入、导出与备份恢复', () => {
     expect(projects.body.items.map((p: any) => p.name)).toContain('待恢复项目');
     const notes = await r.get('/api/v1/workbench/notes');
     expect(notes.body.items.map((n: any) => n.title)).toContain('待恢复资料');
+
+    // 日历事件也恢复：同一时区下 startAt 应逐毫秒一致，项目归属重映射，提醒偏移保留
+    const restoredProject = projects.body.items.find((p: any) => p.name === '待恢复项目');
+    const range = await r.get(`/api/v1/workbench/calendar?from=${today}&to=${tomorrow}`);
+    expect(range.status).toBe(200);
+    const restoredEvent = (range.body.items as any[]).find(
+      (i) => i.kind === 'event' && i.event?.title === '待恢复日程'
+    );
+    expect(restoredEvent).toBeTruthy();
+    expect(restoredEvent.event.startAt).toBe(evStart);
+    expect(restoredEvent.event.reminderOffset).toBe('1h');
+    expect(restoredEvent.event.projectUid).toBe(restoredProject.uid);
+  });
+
+  it('备份 JSON 导入预检：给出新建/跳过数量，应用后重复导入全部跳过', async () => {
+    const c = api(app, ctx.token);
+    const project = await c.post('/api/v1/workbench/projects', { name: '预检项目' });
+    await c.post('/api/v1/workbench/tasks', { name: '预检任务', projectUid: project.body.project.uid, due: today });
+
+    const exportJob = await c.post('/api/v1/workbench/exports', { kind: 'workspace_json' });
+    const download = await request(app)
+      .get(`/api/v1/workbench/exports/${exportJob.body.uid}/download`)
+      .set('Authorization', `Bearer ${ctx.token}`);
+    expect(download.status).toBe(200);
+    const backup = download.text;
+
+    // 第一次预检：这份数据从未导入过（现有记录没有 legacyId）→ 全部按新建计
+    const first = await c.post('/api/v1/workbench/imports', {
+      kind: 'workspace_json',
+      content: backup,
+      filename: 'backup.json',
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.preview.willCreate).toBe(2);
+    expect(first.body.preview.willSkip).toBe(0);
+
+    // 应用写入后，现有记录的 legacyId 就是备份里的 uid → 再预检同一份备份应全部跳过
+    const applied = await c.post(`/api/v1/workbench/imports/${first.body.jobUid}/apply`);
+    expect(applied.status).toBe(200);
+    const second = await c.post('/api/v1/workbench/imports', {
+      kind: 'workspace_json',
+      content: backup,
+      filename: 'backup.json',
+    });
+    expect(second.status).toBe(201);
+    expect(second.body.preview.willCreate).toBe(0);
+    expect(second.body.preview.willSkip).toBe(2);
+    expect(second.body.preview.overlap.projects.skip).toBe(1);
+    expect(second.body.preview.overlap.tasks.skip).toBe(1);
+
+    // 对照：全新 uid 的内容 → 预检按新建计
+    const fresh = await c.post('/api/v1/workbench/imports', {
+      kind: 'workspace_json',
+      content: JSON.stringify({
+        app: 'workbench',
+        projects: [{ uid: 'fresh-p-1', name: '全新项目' }],
+        tasks: [{ uid: 'fresh-t-1', name: '全新任务' }],
+      }),
+    });
+    expect(fresh.status).toBe(201);
+    expect(fresh.body.preview.willCreate).toBe(2);
+    expect(fresh.body.preview.willSkip).toBe(0);
+  });
+
+  it('CSV 预检报告未知列，apply 报告一致', async () => {
+    const c = api(app, ctx.token);
+    const csv = ['name,status,未知列', '带未知列任务,待做,随便'].join('\n');
+    const preview = await c.post('/api/v1/workbench/imports', { kind: 'tasks_csv', content: csv, filename: 'u.csv' });
+    expect(preview.status).toBe(201);
+    expect(preview.body.preview.unknownFields).toEqual(['未知列']);
+
+    const applied = await c.post(`/api/v1/workbench/imports/${preview.body.jobUid}/apply`);
+    expect(applied.status).toBe(200);
+    expect(applied.body.report.unknownFields).toEqual(['未知列']);
+    expect(applied.body.report.created).toBe(1);
+  });
+
+  it('完整备份 ZIP：打包备份 JSON 与全部附件，包内条目可解析校验', async () => {
+    const c = api(app, ctx.token);
+    const project = await c.post('/api/v1/workbench/projects', { name: '附件打包项目' });
+    const projectUid = project.body.project.uid as string;
+
+    // 上传一个带中文文件名的附件（纯文本在白名单内）
+    const upload = await request(app)
+      .post('/api/v1/workbench/resources/upload')
+      .set('Authorization', `Bearer ${ctx.token}`)
+      .field('ownerType', 'project')
+      .field('ownerUid', projectUid)
+      .attach('file', Buffer.from('附件内容-打包验证'), { filename: '验收说明.txt', contentType: 'text/plain' });
+    expect(upload.status).toBe(201);
+
+    const exportJob = await c.post('/api/v1/workbench/exports', { kind: 'workspace_zip' });
+    expect(exportJob.status).toBe(201);
+    expect(exportJob.body.filename).toMatch(/\.zip$/);
+
+    const download = await request(app)
+      .get(`/api/v1/workbench/exports/${exportJob.body.uid}/download`)
+      .set('Authorization', `Bearer ${ctx.token}`)
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(download.status).toBe(200);
+
+    // 用测试侧的 ZIP 读取器按 central directory 遍历 + CRC 校验
+    const zip = download.body as Buffer;
+    const entries = readZipEntries(zip);
+    const names = entries.map((e) => e.name);
+    expect(names).toContain('workbench-backup.json');
+    const attachment = entries.find((e) => e.name.startsWith('attachments/project/') && e.name.endsWith('.txt'));
+    expect(attachment).toBeTruthy();
+    expect(attachment!.data.toString('utf8')).toBe('附件内容-打包验证');
+
+    const backup = JSON.parse(entries.find((e) => e.name === 'workbench-backup.json')!.data.toString('utf8'));
+    expect(backup.counts.projects).toBeGreaterThanOrEqual(1);
+    expect(backup.app).toBe('workbench');
   });
 });
 
