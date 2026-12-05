@@ -6,13 +6,14 @@
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = 周日
 
 export interface RecurrenceRule {
-  type: 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+  type: 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly';
   interval?: number | null;
   weekdays?: number[] | null;
   monthDay?: number | null; // -1 表示每月最后一天
   weekOfMonth?: number | null; // -1 表示最后一个，1..5
   weekday?: number | null;
   endDate?: string | null; // YYYY-MM-DD
+  endCount?: number | null; // 累计完成 N 个实例后结束系列（由服务层计数，本文件不管）
   completionBased?: boolean;
 }
 
@@ -112,7 +113,6 @@ export function matchesRule(rule: RecurrenceRule, candidate: string, anchor: str
       const a = parseDateParts(anchor);
       return parts.m === a.m && parts.d === a.d;
     }
-    case 'custom':
     default:
       return false;
   }

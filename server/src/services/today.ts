@@ -29,15 +29,19 @@ export async function getToday(ctx: Ctx, date?: string): Promise<TodayPayload> {
   const start = zonedDayStart(day, ctx.tz);
   const end = zonedDayEnd(day, ctx.tz);
 
+  const now = new Date();
   const openTasks = await Task.findAll({
     where: {
       userId: ctx.userId,
       deletedAt: null,
       isChecklistItem: false,
       status: { [Op.in]: OPEN_STATUSES },
+      // 延后显示（defer_until，规格 §5.1）：到期前不进「今天」；到点自动回来。
+      // 列级 OR，避免与下面的日期范围 OR 互相覆盖。
+      deferUntil: { [Op.or]: [{ [Op.is]: null }, { [Op.lte]: now }] },
       [Op.or]: [
-        { startDate: { [Op.lt]: end } },
-        { dueDate: { [Op.lt]: end } },
+        { startDate: { [Op.lte]: end } },
+        { dueDate: { [Op.lte]: end } },
         { dueDate: null, startDate: null, created_at: { [Op.lt]: end } },
       ],
     },

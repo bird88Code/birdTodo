@@ -59,6 +59,7 @@ function toRecurrenceColumns(recurrence: Partial<RecurrenceRule> | null | undefi
       recurrenceWeekdays: null,
       recurrenceMonthDay: null,
       recurrenceWeekOfMonth: null,
+      recurrenceEndCount: null,
       completionBased: false,
     };
   }
@@ -70,6 +71,8 @@ function toRecurrenceColumns(recurrence: Partial<RecurrenceRule> | null | undefi
     recurrenceWeekdays: recurrence.weekdays && recurrence.weekdays.length ? JSON.stringify(recurrence.weekdays) : null,
     recurrenceMonthDay: recurrence.monthDay ?? null,
     recurrenceWeekOfMonth: recurrence.weekOfMonth ?? null,
+    recurrenceEndCount:
+      recurrence.endCount != null && Number(recurrence.endCount) > 0 ? Math.floor(Number(recurrence.endCount)) : null,
     completionBased: Boolean(recurrence.completionBased),
   };
 }
@@ -94,6 +97,7 @@ function recurrenceRuleOf(task: any): RecurrenceRule {
     endDate: task.get('recurrenceEndDate')
       ? formatInTz(task.get('recurrenceEndDate') as Date, 'UTC', 'YYYY-MM-DD')
       : null,
+    endCount: (task.get('recurrenceEndCount') as number) ?? null,
     completionBased: Boolean(task.get('completionBased')),
   };
 }
@@ -257,8 +261,45 @@ export async function updateTask(
       payload.seriesUid = (payload.recurrenceType ?? task.get('recurrenceType')) !== 'none' ? task.get('seriesUid') || uid : null;
     }
 
+    // 重复任务改日期必须明确「仅这次」还是「这次及以后」（规格 §4.1）。
+    // 旧计划日在 update 之前捕获：occurrenceKey 与 plannedFor 都按改动前的实例算。
+    const seriesChanged =
+      ((task.get('recurrenceType') as string) || 'none') !== 'none' && ('start' in input || 'due' in input);
+    const oldOccurrenceKey = seriesChanged ? await occurrenceKeyOf(task, ctx) : null;
+    const oldPlannedFor = seriesChanged ? ((task.get('startDate') ?? task.get('dueDate')) as Date | null) : null;
+
     payload.revision = currentRevision + 1;
     await task.update(payload, { transaction: trx });
+
+    if (seriesChanged && oldOccurrenceKey) {
+      const newOccurrenceKey = await occurrenceKeyOf(task, ctx);
+      if (input.applySeries === 'single' && newOccurrenceKey !== oldOccurrenceKey) {
+        // 仅这次：旧实例写入例外记录，重复规则与系列锚点保持不变
+        const [occ, created] = await TaskOccurrence.findOrCreate({
+          where: { taskUid: uid, occurrenceKey: oldOccurrenceKey },
+          defaults: {
+            userId: ctx.userId,
+            taskUid: uid,
+            occurrenceKey: oldOccurrenceKey,
+            plannedFor: oldPlannedFor,
+            exception: { action: 'modified', from: oldOccurrenceKey, to: newOccurrenceKey },
+          },
+          transaction: trx,
+        });
+        if (!created && !occ.get('exception')) {
+          await occ.update(
+            {
+              plannedFor: (occ.get('plannedFor') as Date | null) ?? oldPlannedFor,
+              exception: { action: 'modified', from: oldOccurrenceKey, to: newOccurrenceKey },
+            },
+            { transaction: trx }
+          );
+        }
+      } else if (input.applySeries === 'future' && newOccurrenceKey !== oldOccurrenceKey) {
+        // 这次及以后：把系列锚点推进到新计划日，规则从新位置重新对齐
+        await task.update({ seriesAnchor: newOccurrenceKey }, { transaction: trx });
+      }
+    }
 
     await recordChange(trx, ctx, 'task', uid, 'update', payload.revision, {
       fields: Object.keys(payload).filter((k) => k !== 'revision'),
@@ -339,8 +380,34 @@ async function completeRecurring(task: any, ctx: Ctx, trx: Transaction, opts: Tr
     await record.update({ completedAt }, { transaction: trx });
   }
 
+  // 结束次数：累计完成实例数达到 endCount 后不再推进下一次，父任务直接置完成
+  // （计数含刚完成的这一例，记录写入在上方，事务内可见）。
+  const endCount = (task.get('recurrenceEndCount') as number | null) ?? null;
+  if (endCount && endCount > 0) {
+    const completedCount = await TaskOccurrence.count({
+      where: { taskUid: task.get('uid') as string, completedAt: { [Op.ne]: null } },
+      transaction: trx,
+    });
+    if (completedCount >= endCount) {
+      const finishedRevision = (task.get('revision') as number) + 1;
+      await task.update(
+        { status: 2, completedAt, revision: finishedRevision, reminderAt: null, reminderOffset: null, deliveryAt: null },
+        { transaction: trx }
+      );
+      await cancelReminders(trx, ctx, 'task', task.get('uid') as string);
+      await recordChange(trx, ctx, 'task', task.get('uid') as string, 'update', finishedRevision, {
+        event: 'recurrence_completed',
+        occurrenceKey,
+        next: null,
+        seriesFinished: { endCount, completedCount },
+      });
+      return { task, occurrenceKey, deduped: false, next: null, seriesFinished: true };
+    }
+  }
+
   if (opts.recurringMode === 'this_only') {
-    // 仅这次完成：保留规则，把任务推进到下一次
+    // 仅这次完成：与默认行为一致——保留规则、把父任务推进到下一次实例、
+    // 完成历史按 occurrenceKey（实例）记录，下一次实例是全新的一天。
   }
 
   const anchor = (task.get('seriesAnchor') as string | null) || occurrenceKey;
@@ -559,6 +626,12 @@ export async function listTasks(ctx: Ctx, filters: TaskFilters) {
   const statusClause = statusWhere(filters.status ?? 'open');
   if (statusClause !== undefined) where.status = statusClause;
 
+  // 延后显示（defer_until，规格 §5.1）：到期前从主动视图隐藏，到点自动回来。
+  // 只对默认的未完成视图生效；历史、归档、回收站与任务详情、搜索不受影响。
+  if ((filters.status ?? 'open') === 'open') {
+    and.push({ [Op.or]: [{ deferUntil: null }, { deferUntil: { [Op.lte]: new Date() } }] });
+  }
+
   const today = todayInTz(ctx.tz);
   const dayStart = zonedDayStart(today, ctx.tz);
   const dayEnd = zonedDayEnd(today, ctx.tz);
@@ -646,6 +719,17 @@ export async function getTask(ctx: Ctx, uid: string) {
   const anchor = task.get('startDate')
     ? formatInTz(task.get('startDate') as Date, ctx.tz, 'YYYY-MM-DD')
     : todayInTz(ctx.tz);
+  // 结束次数：预览最多只显示剩余次数；达到上限后不再显示下一次
+  let preview: string[] = [];
+  if (rule.type !== 'none') {
+    preview = nextThreeOccurrences(rule, anchor, anchor);
+    if (rule.endCount != null && rule.endCount > 0) {
+      const completed = await TaskOccurrence.count({
+        where: { taskUid: uid, completedAt: { [Op.ne]: null } },
+      });
+      preview = preview.slice(0, Math.max(0, rule.endCount - completed));
+    }
+  }
   return {
     ...(await serializeWithProject(task, ctx)),
     subtasks: subtasks
@@ -658,8 +742,10 @@ export async function getTask(ctx: Ctx, uid: string) {
       occurrenceKey: o.get('occurrenceKey'),
       plannedFor: o.get('plannedFor') ? (o.get('plannedFor') as Date).toISOString() : null,
       completedAt: o.get('completedAt') ? (o.get('completedAt') as Date).toISOString() : null,
+      skippedAt: o.get('skippedAt') ? (o.get('skippedAt') as Date).toISOString() : null,
+      exception: o.get('exception') || null,
     })),
-    recurrencePreview: nextThreeOccurrences(rule, anchor, anchor),
+    recurrencePreview: preview,
   };
 }
 

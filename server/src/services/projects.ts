@@ -21,6 +21,7 @@ export interface ProjectInput {
   nextStepText?: string | null;
   nextTaskUid?: string | null;
   color?: string | null;
+  riskNote?: string | null;
   legacyId?: string;
 }
 
@@ -49,6 +50,7 @@ export async function createProject(ctx: Ctx, input: ProjectInput, tx?: Transact
         nextTaskUid: input.nextTaskUid ?? null,
         color: input.color ?? null,
         templateKey: input.templateKey ?? null,
+        riskNote: input.riskNote ?? null,
         revision: 1,
         legacyId: input.legacyId ?? null,
       },
@@ -130,6 +132,7 @@ export async function updateProject(ctx: Ctx, uid: string, input: ProjectInput &
     if (input.nextStepText !== undefined) payload.nextStepText = input.nextStepText;
     if (input.nextTaskUid !== undefined) payload.nextTaskUid = input.nextTaskUid;
     if (input.color !== undefined) payload.color = input.color;
+    if (input.riskNote !== undefined) payload.riskNote = input.riskNote;
 
     await project.update(payload, { transaction: trx });
     await recordChange(trx, ctx, 'project', uid, 'update', payload.revision, {
@@ -179,6 +182,7 @@ export async function listProjects(
     cursor?: string;
     limit?: number;
     pinnedOnly?: boolean;
+    areaId?: number;
   } = {}
 ) {
   const where: any = { userId: ctx.userId, deletedAt: null };
@@ -188,6 +192,10 @@ export async function listProjects(
   if (filter.type) where.isMaintenance = filter.type === 'ongoing';
   if (filter.q) where.name = { [Op.iLike]: `%${filter.q}%` };
   if (filter.cursor) where.id = { [Op.gt]: Number(filter.cursor) };
+  // 领域筛选（规格 §3.2 项目总览：按领域、类型、状态筛选）
+  if (filter.areaId != null && Number.isFinite(Number(filter.areaId))) {
+    where.areaId = Number(filter.areaId);
+  }
 
   const limit = pageSize(filter.limit);
   const order: any =

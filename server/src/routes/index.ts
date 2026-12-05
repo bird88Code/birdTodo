@@ -29,9 +29,47 @@ import { newUid } from '../lib/auth';
 import { scheduleReminder } from '../services/reminders';
 import { NOTE_TEMPLATES, PROJECT_TEMPLATES } from '../services/templates';
 
+// 上传类型白名单（规格 §10.2：上传有大小与类型限制）。覆盖附件与导入文件：
+// 文档、图片、压缩包与导入格式（CSV / ICS / JSON / Markdown）。不在名单内一律拒绝。
+const ALLOWED_UPLOAD_TYPES = new Set([
+  'application/pdf',
+  'text/plain',
+  'text/markdown',
+  'text/csv',
+  'text/calendar',
+  'application/json',
+  'application/zip',
+  'application/x-zip-compressed',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/svg+xml',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+
 const upload = multer({
   dest: path.join(config.dataDir, 'tmp'),
   limits: { fileSize: config.limits.uploadBytes },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_UPLOAD_TYPES.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    // 浏览器/工具对纯文本与日历文件的 mimetype 不统一，按扩展名兜底
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const extAllowed = ['.md', '.txt', '.csv', '.ics', '.json', '.zip'];
+    if (file.mimetype.startsWith('text/') || extAllowed.includes(ext)) {
+      cb(null, true);
+      return;
+    }
+    cb(ApiError.validation({ file: `不支持的文件类型：${file.mimetype || ext || '未知'}` }));
+  },
 });
 
 function ctx(req: express.Request): Ctx {
@@ -228,6 +266,7 @@ export function buildRouter() {
           cursor: str(req.query.cursor),
           limit: req.query.limit ? Number(req.query.limit) : undefined,
           pinnedOnly: bool(req.query.pinnedOnly),
+          areaId: req.query.areaId !== undefined && req.query.areaId !== '' ? Number(req.query.areaId) : undefined,
         })
       );
     })
@@ -713,7 +752,9 @@ export function buildRouter() {
           type: (str(req.query.type) as any) || 'all',
           projectUid: str(req.query.projectUid),
           includeArchived: bool(req.query.includeArchived),
+          tag: str(req.query.tag),
           limit: req.query.limit ? Number(req.query.limit) : undefined,
+          cursor: str(req.query.cursor),
         })
       );
     })

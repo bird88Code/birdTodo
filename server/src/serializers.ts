@@ -72,6 +72,7 @@ function recurrenceOf(row: any) {
     weekOfMonth: (row.get('recurrenceWeekOfMonth') as number) ?? null,
     weekday: (row.get('recurrenceWeekday') as number) ?? null,
     endDate: row.get('recurrenceEndDate') ? formatInTz(row.get('recurrenceEndDate') as Date, null, 'YYYY-MM-DD') : null,
+    endCount: (row.get('recurrenceEndCount') as number) ?? null,
     completionBased: Boolean(row.get('completionBased')),
   };
 }
@@ -140,6 +141,7 @@ export function serializeProject(row: any, extra: Record<string, unknown> = {}) 
     pinOrder: (row.get('pinOrder') as number) ?? 0,
     color: (row.get('color') as string) || null,
     templateKey: (row.get('templateKey') as string) || null,
+    riskNote: (row.get('riskNote') as string) || '',
     archivedAt: isoOrNull(row.get('archivedAt')),
     lastReviewAt: isoOrNull(row.get('lastReviewAt')),
     nextReviewAt: isoOrNull(row.get('nextReviewAt')),
