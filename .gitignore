@@ -25,5 +25,6 @@ src-tauri/gen/android/app/tauri.build.gradle.kts
 # 本地产物压缩包
 landing.tar.gz
 web-dist.tar.gz
+dist.tar.gz
 *.apk
 *.aab
