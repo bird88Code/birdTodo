@@ -12,6 +12,8 @@ import { ProjectsPage } from '@/pages/projects';
 import { ProjectDetailPage } from '@/pages/project-detail';
 import { TaskDetailPage } from '@/pages/task-detail';
 import { NotePage } from '@/pages/note';
+import { NotesPage } from '@/pages/notes';
+import { LogsPage } from '@/pages/logs';
 import { SearchPage } from '@/pages/search';
 import { SettingsPage } from '@/pages/settings';
 import { TrashPage } from '@/pages/trash';
@@ -54,6 +56,7 @@ export default function App() {
         <Route path="/" element={<Navigate to="/today" replace />} />
         <Route path="/today" element={<TodayPage />} />
         <Route path="/tasks" element={<AllTasksPage />} />
+        <Route path="/notes" element={<NotesPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/ideas" element={<Navigate to="/inbox" replace />} />
@@ -61,6 +64,7 @@ export default function App() {
         <Route path="/project/:uid" element={<ProjectDetailPage />} />
         <Route path="/task/:uid" element={<TaskDetailPage />} />
         <Route path="/note/:uid" element={<NotePage />} />
+        <Route path="/logs" element={<LogsPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/trash" element={<TrashPage />} />

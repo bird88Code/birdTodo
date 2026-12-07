@@ -1,4 +1,4 @@
-# 副业工作台 —— 单机容器部署
+# 玄鸟待办 —— 单机容器部署
 #
 #   docker compose up -d --build      # 首次：建库 → 迁移 → 起应用
 #   docker compose logs -f app
@@ -7,21 +7,21 @@
 # 变量来自同目录 .env（compose 会自动读取）或环境变量；示例见 .env.example。
 # 应用对外只开 APP_PORT（默认 4000），HTTPS 交给 Caddy/Nginx 反代，见 docs/DEPLOY.md §11。
 
-name: workbench
+name: birdtodo
 
 services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: ${DB_USER:-workbench}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-workbench}
-      POSTGRES_DB: ${DB_NAME:-workbench}
+      POSTGRES_USER: ${DB_USER:-birdtodo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-birdtodo}
+      POSTGRES_DB: ${DB_NAME:-birdtodo}
       # 中文数据按 UTF8 存，排序用 C 保证索引与比较稳定
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-workbench} -d ${DB_NAME:-workbench}']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-birdtodo} -d ${DB_NAME:-birdtodo}']
       interval: 5s
       timeout: 5s
       retries: 30
@@ -29,7 +29,7 @@ services:
 
   # 一次性迁移：跑完即退出，app 等它成功后再启动
   migrate:
-    image: workbench:1.0.0
+    image: birdtodo:1.0.0
     build: .
     command: ['node', 'dist/server/src/cli/migrate.js']
     environment: &app_env
@@ -37,15 +37,15 @@ services:
       PG_EMBEDDED: '0'
       DB_HOST: db
       DB_PORT: '5432'
-      DB_NAME: ${DB_NAME:-workbench}
-      DB_USER: ${DB_USER:-workbench}
-      DB_PASSWORD: ${DB_PASSWORD:-workbench}
+      DB_NAME: ${DB_NAME:-birdtodo}
+      DB_USER: ${DB_USER:-birdtodo}
+      DB_PASSWORD: ${DB_PASSWORD:-birdtodo}
       DATA_DIR: /data
       SESSION_SECRET: ${SESSION_SECRET:-}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:workbench@localhost}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:birdtodo@localhost}
       REMINDER_TICK_MS: ${REMINDER_TICK_MS:-30000}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-10485760}
     volumes:
@@ -57,7 +57,7 @@ services:
     restart: 'no'
 
   app:
-    image: workbench:1.0.0
+    image: birdtodo:1.0.0
     build: .
     environment: *app_env
     ports:

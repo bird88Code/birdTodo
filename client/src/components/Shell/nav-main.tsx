@@ -27,7 +27,7 @@ export interface NavMainItem {
   items?: { title: string; url: string }[];
 }
 
-export function NavMain({ items, label = '工作台' }: { items: NavMainItem[]; label?: string }) {
+export function NavMain({ items, label = '导航' }: { items: NavMainItem[]; label?: string }) {
   const location = useLocation();
 
   return (

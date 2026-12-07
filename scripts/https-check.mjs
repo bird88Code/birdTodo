@@ -23,6 +23,11 @@ import https from 'node:https';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const DEMO_LOGIN = {
+  email: process.env.SEED_EMAIL || 'demo@example.com',
+  password: process.env.SEED_PASSWORD || 'birdtodo123',
+};
+
 const APP = process.env.APP_URL || 'http://127.0.0.1:4000';
 const TLS_PORT = Number(process.env.TLS_PORT || 4443);
 const CDP_PORT = Number(process.env.CDP_PORT || 9226);
@@ -167,9 +172,9 @@ async function main() {
 
   const login = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/auth/login', {
+    `fetch('/api/v1/birdtodo/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ email: 'laodai@example.com', password: 'workbench123' })
+      body: JSON.stringify(${JSON.stringify(DEMO_LOGIN)})
     }).then((r) => r.status)`
   );
 
@@ -231,7 +236,7 @@ async function main() {
   // 会话 Cookie 在 https 下可用（登录已在前面做过，这里只看读接口）
   const today = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/today', { credentials: 'include' }).then((r) => r.json()).then((d) => ({
+    `fetch('/api/v1/birdtodo/today', { credentials: 'include' }).then((r) => r.json()).then((d) => ({
       ok: Boolean(d.date), overdue: Array.isArray(d.overdue) ? d.overdue.length : -1,
     })).catch(() => ({ ok: false }))`
   );

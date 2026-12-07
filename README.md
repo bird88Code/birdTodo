@@ -1,6 +1,6 @@
-# 副业工作台
+# 玄鸟待办 · birdTodo
 
-单人双端的个人工作台：**今天 / 全部待办 / 日历 / 灵感 / 项目**。同一个自建服务供电脑和手机使用，手机按可安装 PWA 运行；所有功能只用一套业务数据，任务在「今天、项目、全部待办、日历」四处引用的是同一条记录。
+支持电脑和手机同步的个人待办应用：**今天 / 全部待办 / 日历 / 灵感 / 项目**。同一个自建服务供电脑和手机使用，手机按可安装 PWA 运行；所有功能只用一套业务数据，任务在「今天、项目、全部待办、日历」四处引用的是同一条记录。
 
 - 桌面外框：shadcn/ui `sidebar-07`（MIT，固定提交 `f171c8f`），可折叠侧栏，四个主入口 + 「全部待办」子入口 + 固定项目。
 - 手机：四项底栏 + 「今天｜全部待办」常驻切换 + 全局新增（可安装 PWA）。
@@ -8,7 +8,7 @@
 - 灵感：一句话即可记录，再转项目 / 转待办 / 归入已有项目，原文与附件保留，重复转换幂等。
 - 同步：变更日志 + 变更回执（幂等）+ 版本冲突 + IndexedDB 离线队列 + 冲突面板。
 - AI：现有 AI 通过 MCP（或粘贴 JSON）提交整理草稿；应用只显示来源、预览差异，人工勾选后写回。
-- 交付：导入导出（CSV / Markdown / 工作台 JSON / ICS）、备份状态、部署与恢复说明、逐条验收记录。
+- 交付：导入导出（CSV / Markdown / 玄鸟待办备份 JSON / ICS）、备份状态、部署与恢复说明、逐条验收记录。
 
 ## 技术栈
 
@@ -34,7 +34,7 @@ npm run db:migrate
 
 # 4. 演示数据（一个开发项目 + 一个长期业务 + 日常待办 + 灵感 + 日程）
 npm run db:seed
-#   账号：laodai@example.com / workbench123
+#   账号：demo@example.com / birdtodo123
 
 # 5. 开发模式：API(4000) + Vite(5173)
 npm run dev
@@ -54,9 +54,9 @@ npm start          # 默认 4000，同时托管 dist/web（SPA 回退 + PWA 壳�
 PORT=4000
 DB_HOST=127.0.0.1
 DB_PORT=5433
-DB_NAME=workbench
-DB_USER=workbench
-DB_PASSWORD=workbench
+DB_NAME=birdtodo
+DB_USER=birdtodo
+DB_PASSWORD=birdtodo
 PG_EMBEDDED=1          # 本地/单机：由应用拉起嵌入式 PostgreSQL
 SESSION_SECRET=        # 留空会生成并写入 data/.session-secret
 VAPID_PUBLIC_KEY=      # 真机推送需要；不配也可用站内提醒
@@ -82,7 +82,21 @@ VAPID_PRIVATE_KEY=
 | `node scripts/ui-check.mjs` | 无头 Chrome 逐页截图、控制台错误、返回滚动位置、Tab 遍历、断网补传（含刷新后补传），产物 `artifacts/ui`；它造的检查数据会软删进回收站，介意就跑 `npm run db:reset` |
 | `npm run https-check` | 自签 HTTPS 反代（4443→4000）+ 无头 Chrome，核对安全上下文、manifest 解析、安装性、SW scope、https 下登录与离线壳；需先生成证书，见脚本头注释 |
 | `npm run verify` | 一条命令跑门禁：`typecheck` → `lint:whitespace` → `build` → `test:api` |
+| `npm run package:all -- --version 1.0.0 --channel prod` | 一次前端构建出三份产物：Windows NSIS 安装包、Android arm64 APK、网页归档，见 `docs/PACKAGING.md` |
+| `npm run package:windows` / `package:android` / `package:web` | 复用已准备的 `dist/web` 单独出某一端 |
+| `npm run tauri -- dev` | Tauri 桌面壳的开发模式（连本机 4000 的 API） |
 | `docker compose up -d --build` | 容器部署：PostgreSQL + 一次性迁移 + 应用，见 `docs/DEPLOY.md` §11 |
+
+## 桌面版与手机安装包
+
+安装版（Tauri 2）和网页共用同一套前端与同步接口，区别只在会话存储、文件保存和提醒投递：
+
+- Windows：NSIS 按当前用户安装，设置页「版本与构建」能看到版本、构建标识、渠道和接口地址；会话令牌用当前用户 DPAPI 加密存放。
+- Android：arm64 APK，`minSdk 24`，状态栏走边到边安全区，提醒用 AlarmManager + 通知渠道，点通知回到对应任务或日期。
+- 网页：继续用 Cookie 会话与 Service Worker，安装版不注册 SW、改用 HashRouter。
+
+打包命令、渠道配置、签名与 CI 见 `docs/PACKAGING.md`；发布计划与逐条验收矩阵见 `docs/TAURI_RELEASE_PLAN.md`，本轮验收结果见 `docs/ACCEPTANCE_TAURI_1.0.0.md`。
+
 
 ## 目录
 
@@ -90,7 +104,7 @@ VAPID_PRIVATE_KEY=
 server/src
   app.ts              安全头、CORS、会话、REST、MCP、静态资源与 SPA 回退
   config.ts           环境变量与目录（data/uploads/exports/backups）
-  routes/index.ts     /api/v1/workbench 全部端点
+  routes/index.ts     /api/v1/birdtodo 全部端点
   mcp.ts              JSON-RPC over HTTP（Bearer wb_ai_ 令牌）
   db/                 迁移、模型、嵌入式数据库
   lib/                时区与日期、重复规则、鉴权、错误、HTTP

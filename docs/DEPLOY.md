@@ -1,7 +1,7 @@
 # 部署、备份与恢复
 
 本文覆盖三种环境：本地开发（免安装数据库）、单机生产（独立 PostgreSQL + Node + HTTPS 反代）、隔离恢复演练。
-命令均在项目根目录 `workbench/` 下执行。
+已有本地工程的仓库位于 `birdTodo/app/`，命令默认在仓库根目录执行。
 
 ## 1. 部署形态
 
@@ -10,10 +10,16 @@
 | 本地开发 | `embedded-postgres` 17.5（`npm run db:up`，端口 5433） | 单机开发、跑测试 | 不需要 Docker，数据落在 `data/pg`；**不要用于生产** |
 | 单机生产 | 独立 PostgreSQL 16/17（5432） | 个人/小团队长期使用 | 应用与数据库同机或分机均可 |
 | 容器 | `postgres:17-alpine` + 应用镜像 | 有 Docker 的机器/NAS | `docker compose up -d --build`，见 §11；应用镜像不含 tsx，迁移走 `db:migrate:dist` |
-| 隔离演练 | 新建一个空库（如 `workbench_restore`） | 验收备份可恢复 | 与生产库并存，不覆盖生产 |
+| 隔离演练 | 新建一个空库（如 `birdtodo_restore`） | 验收备份可恢复 | 与生产库并存，不覆盖生产 |
 
-应用是一个进程：Express 同时提供 `/api/v1/workbench`、`/mcp`、`/healthz` 和前端构建产物 `dist/web`（含 SPA 回退与 `sw.js`）。
+应用是一个进程：Express 同时提供 `/api/v1/birdtodo`、`/mcp`、`/healthz` 和前端构建产物 `dist/web`（含 SPA 回退与 `sw.js`）。
 PWA 安装与推送要求 **HTTPS**（`localhost` 例外）。
+
+### 从旧版本升级
+
+- 将现有 `.env` 和 `data/` 一起迁移。继续使用原有的数据库连接参数及会话密钥。旧部署若使用旧版数据库默认值，先在配置中显式设置原有的 `DB_NAME`、`DB_USER` 和 `DB_PASSWORD`，再升级。
+- Docker 部署可设置 `COMPOSE_PROJECT_NAME=workbench`，继续挂载旧项目的 `workbench_pgdata` 和 `workbench_appdata` 卷。`DB_*` 继续指向卷中的原有数据库和角色。全新安装使用 `birdtodo` 的配置和卷。
+- 新客户端使用 `/api/v1/birdtodo`，旧客户端和分享链接可继续访问 `/api/v1/workbench`。备份导入仍接受旧版 JSON。已存在的登录密码随数据库保留。
 
 ## 2. 环境要求
 
@@ -25,12 +31,11 @@ PWA 安装与推送要求 **HTTPS**（`localhost` 例外）。
 ## 3. 本地开发（最快路径）
 
 ```bash
-cd workbench
 npm install
 cp .env.example .env          # 按需修改 SESSION_SECRET、VAPID_*
 npm run db:up                 # 启动嵌入式 PostgreSQL（127.0.0.1:5433）
 npm run db:migrate            # 执行 server/src/db/migrations/*.sql
-npm run db:seed               # 演示数据：laodai@example.com / workbench123
+npm run db:seed               # 演示数据：demo@example.com / birdtodo123
 npm run dev                   # api:4000 + vite:5173（代理 /api 到 4000）
 ```
 
@@ -44,14 +49,14 @@ npm run dev                   # api:4000 + vite:5173（代理 /api 到 4000）
 ### 4.1 建库与账号
 
 ```sql
-CREATE USER workbench WITH PASSWORD '换成强密码';
-CREATE DATABASE workbench OWNER workbench;
+CREATE USER birdtodo WITH PASSWORD '换成强密码';
+CREATE DATABASE birdtodo OWNER birdtodo;
 ```
 
 ### 4.2 构建与迁移
 
 ```bash
-git clone <repo> workbench && cd workbench
+git clone <repo> birdtodo && cd birdtodo
 npm ci
 cp .env.example .env
 # .env 关键项：NODE_ENV=production、SESSION_SECRET（32 位以上随机串）、
@@ -71,16 +76,16 @@ npm run start                          # node dist/server/src/index.js
 ### 4.3 systemd 示例（Linux）
 
 ```ini
-# /etc/systemd/system/workbench.service
+# /etc/systemd/system/birdtodo.service
 [Unit]
-Description=Workbench
+Description=birdTodo
 After=network.target postgresql.service
 
 [Service]
 Type=simple
-User=workbench
-WorkingDirectory=/srv/workbench
-EnvironmentFile=/srv/workbench/.env
+User=birdtodo
+WorkingDirectory=/srv/birdtodo
+EnvironmentFile=/srv/birdtodo/.env
 ExecStart=/usr/bin/node dist/server/src/index.js
 Restart=always
 RestartSec=3
@@ -91,7 +96,7 @@ WantedBy=multi-user.target
 ```
 
 ```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now workbench
+sudo systemctl daemon-reload && sudo systemctl enable --now birdtodo
 curl -s localhost:4000/healthz
 ```
 
@@ -102,7 +107,7 @@ Windows 可用 `nssm` 或计划任务托管同一命令；本项目开发环境�
 Caddy（自动证书，最省事）：
 
 ```
-workbench.example.com {
+birdtodo.example.com {
     encode gzip
     reverse_proxy 127.0.0.1:4000
 }
@@ -113,7 +118,7 @@ Nginx：
 ```nginx
 server {
   listen 443 ssl http2;
-  server_name workbench.example.com;
+  server_name birdtodo.example.com;
   client_max_body_size 12m;              # 与 UPLOAD_MAX_BYTES 对齐
 
   location / {
@@ -140,12 +145,12 @@ server {
 | `PORT` | `4000` | 应用端口 |
 | `SESSION_SECRET` | 自动生成 | 生产必须显式设置；轮换会使所有会话失效 |
 | `SESSION_COOKIE` / `SESSION_TTL_DAYS` | `wb_session` / `30` | 会话 Cookie 名与有效期 |
-| `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD` | `127.0.0.1` `5432` `workbench` | 数据库连接 |
+| `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD` | `127.0.0.1` `5432` `birdtodo` | 数据库连接 |
 | `DB_LOGGING` | `false` | 打开后打印 SQL，仅排障用 |
 | `DB_DIALECT` | `postgres` | 固定值，保留给上游兼容 |
 | `PG_EMBEDDED` | 未设置（=0） | `1` = 应用自己拉起 `data/pg` 下的嵌入式实例（本地/单机）；`0` = 用外部数据库（生产、容器必须 0）。`db:migrate`/`db:seed`/`db:reset` 在 `1` 时会先探一次连接，连不上才启动 |
-| `PG_PORT` `PG_DATA_DIR` `PG_USER` `PG_PASSWORD` | `5433` `./data/pg` `workbench` | 嵌入式实例的参数；与 `DB_*` 需保持一致 |
-| `SEED_EMAIL` `SEED_PASSWORD` | `laodai@example.com` `workbench123` | 仅 `db:seed` / `db:reset` 使用 |
+| `PG_PORT` `PG_DATA_DIR` `PG_USER` `PG_PASSWORD` | `5433` `./data/pg` `birdtodo` | 嵌入式实例的参数；与 `DB_*` 需保持一致 |
+| `SEED_EMAIL` `SEED_PASSWORD` | `demo@example.com` `birdtodo123` | 仅 `db:seed` / `db:reset` 使用 |
 | `DATA_DIR` | `./data` | 附件、导出、备份根目录；生产挂持久卷 |
 | `VAPID_PUBLIC_KEY` `VAPID_PRIVATE_KEY` `VAPID_SUBJECT` | 空 | Web Push 必填，否则订阅与提醒不可用 |
 | `SCHEDULER_ENABLED` | `true` | 提醒扫描与订阅刷新总开关 |
@@ -179,18 +184,18 @@ data/backups/20261205-1430/
   meta.json            版本、时间、每张表行数、连接信息（不含密码）
   tables/*.json        21 张表整表 JSON（日期为 ISO 字符串）
   uploads/             附件目录副本
-  dump/workbench.dump  仅当本机有 pg_dump 时生成（自定义格式）
+  dump/birdtodo.dump  仅当本机有 pg_dump 时生成（自定义格式）
 ```
 
 有 `pg_dump` 的环境（独立 PG 安装、PG_BIN 指向其 bin）仍建议再加一层整库备份：
 
 ```bash
 STAMP=$(date +%Y%m%d-%H%M)
-pg_dump -h 127.0.0.1 -U workbench -Fc workbench > /backup/workbench-$STAMP.dump
-find /backup -name 'workbench-*.dump' -mtime +14 -delete
+pg_dump -h 127.0.0.1 -U birdtodo -Fc birdtodo > /backup/birdtodo-$STAMP.dump
+find /backup -name 'birdtodo-*.dump' -mtime +14 -delete
 ```
 
-应用内还提供 `/api/v1/workbench/exports`（`workspace_json` / `csv` / `ics`）与 `/backup/status`，
+应用内还提供 `/api/v1/birdtodo/exports`（`workspace_json` / `csv` / `ics`）与 `/backup/status`，
 用于单账号迁移与备份状态查看；它不含 `change_log`、回执表与附件二进制，不替代整库备份。
 
 ### 6.3 恢复演练（验收 AC-33）
@@ -199,19 +204,19 @@ find /backup -name 'workbench-*.dump' -mtime +14 -delete
 
 ```bash
 # A. 独立库（有 CREATEDB 权限，最接近生产）
-npm run restore -- --from data/backups/20261205-1430 --db workbench_restore --force
+npm run restore -- --from data/backups/20261205-1430 --db birdtodo_restore --force
 
 # B. 同库独立 schema（无 CREATEDB 权限时）
 npm run restore -- --from data/backups/20261205-1430 --schema restore_drill --force
 ```
 
 脚本行为：建目标 → 跑 `server/src/db/migrations/*.sql` → 按依赖顺序 `json_populate_recordset` 逐表写入 → 重置 serial 序列 → 打印计数与抽查行。
-保护：`--db` 模式拒绝 `workbench/postgres/template1` 及 `.env` 的当前库；`--schema` 模式拒绝 `public`。
+保护：`--db` 模式拒绝 `birdtodo/workbench/postgres/template1` 及 `.env` 的当前库；`--schema` 模式拒绝 `public`。
 
 恢复后用备份里的附件目录核对附件：
 
 ```bash
-NODE_ENV=production PORT=4100 DB_NAME=workbench_restore DATA_DIR=data/backups/20261205-1430/uploads \
+NODE_ENV=production PORT=4100 DB_NAME=birdtodo_restore DATA_DIR=data/backups/20261205-1430/uploads \
   node dist/server/src/index.js
 ```
 
@@ -243,7 +248,7 @@ NODE_ENV=production PORT=4100 DB_NAME=workbench_restore DATA_DIR=data/backups/20
 git fetch && git checkout <tag>
 npm ci && npm run build
 npm run db:migrate          # 迁移只增不改，可重复执行
-sudo systemctl restart workbench
+sudo systemctl restart birdtodo
 curl -s localhost:4000/healthz
 ```
 
@@ -261,7 +266,7 @@ SELECT name, applied_at FROM schema_migrations ORDER BY name;
 
 ## 8. 日志与可观测
 
-- 应用输出到 stdout/stderr；`journalctl -u workbench -f`（或 `nssm` 日志文件）
+- 应用输出到 stdout/stderr；`journalctl -u birdtodo -f`（或 `nssm` 日志文件）
 - `GET /healthz` → `{"ok":true,"time":"..."}`，用于反代与监控探活
 - 变更审计：`change_log`（每次写入一条，含实体、操作、序号）
 - 提醒投递：`reminder_deliveries`（`state` 记录 pending/sent/cancelled/failed，便于排查「为什么没收到」）
@@ -355,26 +360,26 @@ docker compose up -d app
 
 ```bash
 # 1) 数据库 dump（pg_dump 在 db 容器里，重定向到宿主机）
-docker compose exec db pg_dump -U workbench -Fc workbench > backup-$(date +%F).dump
+docker compose exec db pg_dump -U birdtodo -Fc birdtodo > backup-$(date +%F).dump
 
 # 2) 附件与导出（appdata 卷，卷名 = 项目名_卷名）
-docker run --rm -v workbench_appdata:/data -v "$PWD":/out alpine:3.20 \
+docker run --rm -v birdtodo_appdata:/data -v "$PWD":/out alpine:3.20 \
   tar czf /out/data-$(date +%F).tar.gz -C /data uploads exports
 
 # 3) 恢复数据库（先停 app 避免写入）
 docker compose stop app
-docker compose exec -T db pg_restore -U workbench -d workbench --clean --if-exists < backup-2026-12-05.dump
+docker compose exec -T db pg_restore -U birdtodo -d birdtodo --clean --if-exists < backup-2026-12-05.dump
 docker compose start app
 
 # 4) 恢复附件
-docker run --rm -v workbench_appdata:/data -v "$PWD":/in alpine:3.20 \
+docker run --rm -v birdtodo_appdata:/data -v "$PWD":/in alpine:3.20 \
   tar xzf /in/data-2026-12-05.tar.gz -C /data
 ```
 
 若要用本项目的「表级 JSON 备份 + 隔离 schema 演练」（AC-33 那套），从**宿主机**直连数据库跑：给 `db` 服务临时加 `ports: ["5433:5432"]`，然后
 
 ```bash
-DB_HOST=127.0.0.1 DB_PORT=5433 DB_NAME=workbench DB_USER=workbench DB_PASSWORD=<密码> \
+DB_HOST=127.0.0.1 DB_PORT=5433 DB_NAME=birdtodo DB_USER=birdtodo DB_PASSWORD=<密码> \
   npm run backup
 ```
 

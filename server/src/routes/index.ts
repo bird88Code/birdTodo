@@ -639,7 +639,7 @@ export function buildRouter() {
         projectUid: str(req.query.projectUid),
       });
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="workbench.ics"');
+      res.setHeader('Content-Disposition', 'attachment; filename="birdtodo.ics"');
       res.send(ics);
     })
   );
@@ -980,7 +980,7 @@ function setSession(res: express.Response, token: string) {
   res.cookie(config.sessionCookie, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.isProd,
+    secure: config.sessionCookieSecure,
     maxAge: config.sessionTtlDays * 86400000,
     path: '/',
   });

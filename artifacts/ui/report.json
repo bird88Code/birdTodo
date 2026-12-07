@@ -1,57 +1,115 @@
-login status: 200
 {
   "summary": [
     {
       "name": "today",
       "url": "/today",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\today.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n全部待办\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n今天\n已同步\n新增\n今天\n\n2026-12-05 · 4 项要做 · 1 项逾期 · 1 个日程\n\n全部\n日常\n项目\n全部待办\n今天的日程\n20:00\n本周内容复盘\n逾期（1）\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-04 · 已逾期\n待验收\n今天要做（4）\n选 10 个厨房收纳候选品\n视频带货试跑\n12-05\n截止 12-07\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-05\n截止 12-08\n拍首条样片（收纳盒）\n视频带货试跑\n12-05\n#拍摄\n买电池\n日常\n12-05\n\n没有日期的日常待办在全部待办 · 日常 · 无日期里能找到。\n\n已同步"
+      "file": "artifacts/ui/today.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n全部待办\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n今天\n已同步\n新增\n今天\n\n2026-12-06 · 6 项要做 · 1 项逾期 · 1 个日程\n\n全部\n日常\n项目\n全部待办\n今天的日程\n20:00\n本周内容复盘\n逾期（1）\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-05 · 已逾期\n待验收\n今天要做（6）\n第一条视频复盘\n视频带货试跑\n截止 12-06\n等待\n选 10 个厨房收纳候选品\n视频带货试跑\n12-06\n截止 12-08\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-06\n截止 12-09\n拍首条样片（收纳盒）\n视频带货试跑\n12-06\n#拍摄\n买电池\n日常\n12-06\n周日对账\n日常\n12-06\n重复\n\n没有日期的日常待办在全部待办 · 日常 · 无日期里能找到。\n\n已同步"
     },
     {
       "name": "tasks",
       "url": "/tasks",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\tasks.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n今天\n/\n全部待办\n已同步\n新增\n全部待办\n\n8 条 · 与今天、项目页、日历引用的是同一条任务\n\n批量\n新增\n全部\n日常\n项目\n未完成\n不限日期\n全部项目\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-05\n截止 12-08\n把合成动画改成骨骼动画\n像素农场小游戏\n12-06\n等待\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-04 · 已逾期\n待验收\n选 10 个厨房收纳候选品\n视频带货试跑\n12-05\n截止 12-07\n拍首条样片（收纳盒）\n视频带货试跑\n12-05\n#拍摄\n第一条视频复盘\n视频带货试跑\n截止 12-05\n等待\n买电池\n日常\n12-05\n周日对账\n日常\n12-06\n重复\n\n同名任务只出现在一处，按状态与日期筛选后仍指向同一个 UID。 想按项目看流程，去项目。\n\n已同步"
+      "file": "artifacts/ui/tasks.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n今天\n/\n全部待办\n已同步\n新增\n全部待办\n\n8 条 · 与今天、项目页、日历引用的是同一条任务\n\n批量\n新增\n全部\n日常\n项目\n未完成\n不限日期\n全部项目\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-06\n截止 12-09\n把合成动画改成骨骼动画\n像素农场小游戏\n12-07\n等待\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-05\n待验收\n选 10 个厨房收纳候选品\n视频带货试跑\n12-06\n截止 12-08\n拍首条样片（收纳盒）\n视频带货试跑\n12-06\n#拍摄\n第一条视频复盘\n视频带货试跑\n截止 12-06\n等待\n买电池\n日常\n12-06\n周日对账\n日常\n12-06\n重复\n\n同名任务只出现在一处，按状态与日期筛选后仍指向同一个 UID。 想按项目看流程，去项目。\n\n已同步"
     },
     {
       "name": "calendar",
       "url": "/calendar",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\calendar.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n日历\n已同步\n新增\n2026 年 12 月\n今天\n月\n周\n日\n全部项目\n外部日历\n新建\n周一\n周二\n周三\n周四\n周五\n周六\n周日\n30\n1\n2\n3\n4\n截止提审前跑一遍机型兼容\n5\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n选 10 个厨房收纳候选品\n拍首条样片（收纳盒）\n+3 更多\n6\n把合成动画改成骨骼动画\n周日对账\n7\n截止选 10 个厨房收纳候选品\n8\n截止通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n9\n10\n11\n12\n13\n计划周日对账\n14\n15\n16\n17\n18\n19\n20\n计划周日对账\n21\n22\n23\n24\n25\n26\n27\n计划周日对账\n28\n29\n30\n31\n1\n2\n3\n计划周日对账\n4\n5\n6\n7\n8\n9\n10\n计划周日对账\n待办排期\n截止\n独立日程\n外部订阅（只读）\n· 桌面可拖动待办改期，手机用任务行菜单改期\n已同步"
+      "file": "artifacts/ui/calendar.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n日历\n已同步\n新增\n2026 年 12 月\n今天\n月\n周\n日\n全部项目\n外部日历\n新建\n周一\n周二\n周三\n周四\n周五\n周六\n周日\n30\n1\n2\n3\n4\n5\n截止提审前跑一遍机型兼容\n6\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n选 10 个厨房收纳候选品\n拍首条样片（收纳盒）\n+4 更多\n7\n把合成动画改成骨骼动画\n8\n截止选 10 个厨房收纳候选品\n9\n截止通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n10\n11\n12\n13\n计划周日对账\n14\n15\n16\n17\n18\n19\n20\n计划周日对账\n21\n22\n23\n24\n25\n26\n27\n计划周日对账\n28\n29\n30\n31\n1\n2\n3\n计划周日对账\n4\n5\n6\n7\n8\n9\n10\n计划周日对账\n待办排期\n截止\n独立日程\n外部订阅（只读）\n· 桌面可拖动待办改期，手机用任务行菜单改期\n已同步"
     },
     {
       "name": "inbox",
       "url": "/inbox",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\inbox.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n灵感\n已同步\n新增\n灵感\n\n先记一句话，之后再决定它去哪。原文与附件一直保留。\n\n未整理\n已转化\n已归档\n全部\n记下\n未整理\n12/05 12:33\n\n小游戏可以加一个「偷菜」社交玩法，但先别做，单机跑通再说。\n\n未整理\n12/05 12:33\n\n刷到一个卖厨房收纳的号，客单价 79，佣金 20%，评论区都在问尺寸。可以先做一个同款尺寸对比的短视频。\n\n来源链接\n\n转换动作会保留原文、链接与附件，并记录来源；重复点击只返回同一个结果。\n\n已同步"
+      "file": "artifacts/ui/inbox.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n灵感\n已同步\n新增\n灵感\n\n先记一句话，之后再决定它去哪。原文与附件一直保留。\n\n未整理\n已转化\n已归档\n全部\n记下\n未整理\n12/06 07:50\n\n小游戏可以加一个「偷菜」社交玩法，但先别做，单机跑通再说。\n\n未整理\n12/06 07:50\n\n刷到一个卖厨房收纳的号，客单价 79，佣金 20%，评论区都在问尺寸。可以先做一个同款尺寸对比的短视频。\n\n来源链接\n\n转换动作会保留原文、链接与附件，并记录来源；重复点击只返回同一个结果。\n\n已同步"
     },
     {
       "name": "projects",
       "url": "/projects",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\projects.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n项目\n已同步\n新增\n项目\n\n开发项目与长期业务用同一套模型；只有名称也能先建起来。\n\n新建项目\n全部状态\n全部类型\n最近更新\n归档\n视频带货试跑\n\n厨房与家居小件带货，先跑 10 条样本，跑通选品→脚本→拍摄→发布→复盘。\n\n长期\n未开始\n未完成 3\n完成 0\n\n下一步：选 10 个厨房收纳候选品\n\n像素农场小游戏\n\n微信小游戏，种菜 + 合成，先做单机版验证留存，再决定是否加排行榜。\n\n交付\n未开始\n未完成 3\n待验收 1\n完成 0\n逾期 1\n\n下一步：通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n\n已同步"
+      "file": "artifacts/ui/projects.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n项目\n已同步\n新增\n项目\n\n开发项目与长期业务用同一套模型；只有名称也能先建起来。\n\n新建项目\n全部状态\n全部类型\n全部领域\n最近更新\n归档\n视频带货试跑\n\n厨房与家居小件带货，先跑 10 条样本，跑通选品→脚本→拍摄→发布→复盘。\n\n长期\n未开始\n未完成 3\n完成 0\n\n下一步：选 10 个厨房收纳候选品\n\n像素农场小游戏\n\n微信小游戏，种菜 + 合成，先做单机版验证留存，再决定是否加排行榜。\n\n交付\n未开始\n未完成 3\n待验收 1\n完成 0\n逾期 1\n\n下一步：通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n\n已同步"
     },
     {
       "name": "settings",
       "url": "/settings",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\settings.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n设置\n已同步\n新增\n账号与设置\n\n电脑和手机共用同一个账号与同一套数据；所有写入都走同一个同步接口。\n\n个人资料\n\n时区决定「今天」的边界，周起始日决定日历的一周从哪天开始。\n\n称呼\n邮箱\n时区\nAsia/Shanghai\n一周从哪天开始\n周一\n保存资料\n密码\n\n密码至少 8 位；修改后需要重新登录其他设备。\n\n当前密码\n新密码\n修改\n接入你的 AI\n\n给 AI 发一个只属于这个账号的令牌，它就能读项目上下文、提交整理草稿、建待办。\n\n未启用\n\nMCP 地址\n\nhttp://127.0.0.1:4000/mcp\n复制\n\n请求头：Authorization: Bearer <AI 令牌>；可用工具： list_projects / get_project_context / submit_project_draft / create_task / search。\n\n生成 AI 令牌\n最近使用：—\n\nAI 提交的草稿只进「待审阅」，不会直接改你的项目；你在项目页勾选后才写回。\n\n提醒与通知\n\n电脑和手机各自授权一次；到点提醒由服务端按账号时区触发。\n\n站内提醒\n在这台设备开启提醒\n权限状态：default\n\n已授权的设备\n\n还没有设备授权。\n\n真机提醒需要在手机上把站点「添加到主屏幕」，再从设置里授权；没有推送权限时，提醒会记成站内提醒，不会丢。\n\n日历订阅与 ICS\n\n把外部日历订阅进来，或把本工作台的日程导出成 .ics。\n\n添加\n还没有外部"
+      "file": "artifacts/ui/settings.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n设置\n已同步\n新增\n账号与设置\n\n电脑和手机共用同一个账号与同一套数据；所有写入都走同一个同步接口。\n\n个人资料\n\n时区决定「今天」的边界，周起始日决定日历的一周从哪天开始。\n\n称呼\n邮箱\n时区\nAsia/Shanghai\n一周从哪天开始\n周一\n保存资料\n外观\n\n明暗主题只存在本机浏览器里，不随账号同步。\n\n主题\n跟随系统\n密码\n\n密码至少 8 位；修改后需要重新登录其他设备。\n\n当前密码\n新密码\n修改\n接入你的 AI\n\n给 AI 发一个只属于这个账号的令牌，它就能读项目上下文、提交整理草稿、建待办。\n\n未启用\n\nMCP 地址\n\nhttp://127.0.0.1:4418/mcp\n复制\n\n请求头：Authorization: Bearer <AI 令牌>；可用工具： list_projects / get_project_context / submit_project_draft / create_task / search。\n\n生成 AI 令牌\n最近使用：—\n\nAI 提交的草稿只进「待审阅」，不会直接改你的项目；你在项目页勾选后才写回。\n\n提醒与通知\n\n电脑和手机各自授权一次；到点提醒由服务端按账号时区触发。\n\n站内提醒\n在这台设备开启提醒\n权限状态：default\n\n已授权的设备\n\n还没有设备授权。\n\n真机提醒需要在手机上把站点「添加到主屏幕」，再从设置里授权；没有推送权限时，提醒会记成站内提醒，不会丢。\n\n日历订阅与 I"
     },
     {
       "name": "trash",
       "url": "/trash",
-      "file": "D:\\codex\\coding\\projectList\\workbench\\artifacts\\ui\\trash.png",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n回收站\n已同步\n新增\n回收站\n\n删除的待办会先落到这里，可以随时恢复；这里只显示最近 100 条。\n\n回收站是空的。\n\n想彻底清理？在数据库层按 deleted_at 清理，步骤见 设置 · 备份 里的说明。\n\n已同步"
+      "file": "artifacts/ui/trash.png",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n回收站\n已同步\n新增\n回收站\n\n删除的待办会先落到这里，可以随时恢复；这里只显示最近 100 条。\n\n回收站是空的。\n\n想彻底清理？在数据库层按 deleted_at 清理，步骤见 设置 · 备份 里的说明。\n\n已同步"
     },
     {
       "name": "project",
-      "url": "/project/fhl68eyZnm6zlELS",
-      "text": "台\n副业工作台\n个人工作台\n工作台\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n项目\n/\n项目工作区\n已同步\n新增\n项目\n/\n视频带货试跑\n长期业务\n未开始\n固定到侧栏\n编辑\n归档\n概览\n待办\n资料\n复盘\n\n把仓库、笔记和素材交给 AI 整理，生成可逐条采纳的草稿。\n\n复制 AI 指令\n粘贴草稿 JSON\n写复盘\nAI 整理草稿（0）\n还没有草稿。复制上面的指令交给你的 AI，把返回的 JSON 粘贴回来即可。\n复盘记录（0）\n\n还没有复盘记录。用「写复盘」从模板开始，按周或按版本收口。\n\n已同步"
+      "url": "/project/-JfSotdgU1i5vSms",
+      "text": "玄\n玄鸟待办\n个人待办与项目\n导航\n今天\n日历\n灵感\n项目\n老\n老代\nlaodai@example.com\nToggle Sidebar\n玄鸟待办\n/\n项目\n/\n项目工作区\n已同步\n新增\n项目\n/\n视频带货试跑\n长期业务\n未开始\n固定到侧栏\n编辑\n归档\n概览\n待办\n资料\n复盘1\n\n把仓库、笔记和素材交给 AI 整理，生成可逐条采纳的草稿。\n\n复制 AI 指令\n粘贴草稿 JSON\n写复盘\nAI 整理草稿（1）\n视频带货试跑 · 素材整理草稿\nproject_update\n待审阅\n\n2 条建议 · 基于版本 1 · 12/06 07:50\n\n复盘记录（0）\n\n还没有复盘记录。用「写复盘」从模板开始，按周或按版本收口。\n\n已同步"
     }
   ],
-  "mobile": "Toggle Sidebar\n今天\n已同步\n今天\n全部待办\n今天\n\n2026-12-05 · 4 项要做 · 1 项逾期 · 1 个日程\n\n全部\n日常\n项目\n全部待办\n今天的日程\n20:00\n本周内容复盘\n逾期（1）\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-04 · 已逾期\n待验收\n今天要做（4）\n选 10 个厨房收纳候选品\n视频带货试跑\n12-05\n截止 12-07\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-05\n截止 12-08\n拍首条样片（收纳盒）\n视频带货试跑\n12-05\n#拍摄\n买电池\n日常\n12-05\n\n没有日期的日常待办在全部待办 · 日常 · 无日期里能找到。\n\n今天\n日历\n灵感\n项目",
+  "mobile": {
+    "mobile-today": "Toggle Sidebar\n今天\n已同步\n今天\n全部待办\n今天\n\n2026-12-06 · 6 项要做 · 1 项逾期 · 1 个日程\n\n全部\n日常\n项目\n全部待办\n今天的日程\n20:00\n本周内容复盘\n逾期（1）\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-05 · 已逾期\n待验收\n今天要做（6）\n第一条视频复盘\n视频带货试跑\n截止 12-06\n等待\n选 10 个厨房收纳候选品\n视频带货试跑\n12-06\n截止 12-08\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-06\n截止 12-09\n拍首条样片（收纳盒）\n视频带货试跑\n12-06\n#拍摄\n买电池\n日常\n12-06\n周日对账\n日常\n12-06\n重复\n\n没有日期的日常待办在全部待办 · 日常 · 无日期里能找到。\n\n今天\n日历\n灵感\n项目",
+    "mobile-tasks": "Toggle Sidebar\n全部待办\n已同步\n今天\n全部待办\n全部待办\n\n8 条 · 与今天、项目页、日历引用的是同一条任务\n\n批量\n新增\n全部\n日常\n项目\n未完成\n不限日期\n全部项目\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n像素农场小游戏\n12-06\n截止 12-09\n把合成动画改成骨骼动画\n像素农场小游戏\n12-07\n等待\n提审前跑一遍机型兼容\n像素农场小游戏\n截止 12-05\n待验收\n选 10 个厨房收纳候选品\n视频带货试跑\n12-06\n截止 12-08\n拍首条样片（收纳盒）\n视频带货试跑\n12-06\n#拍摄\n第一条视频复盘\n视频带货试跑\n截止 12-06\n等待\n买电池\n日常\n12-06\n周日对账\n日常\n12-06\n重复\n\n同名任务只出现在一处，按状态与日期筛选后仍指向同一个 UID。 想按项目看流程，去项目。\n\n今天\n日历\n灵感\n项目",
+    "mobile-calendar": "Toggle Sidebar\n日历\n已同步\n2026 年 12 月\n今天\n月\n周\n日\n全部项目\n外部日历\n新建\n周一\n周二\n周三\n周四\n周五\n周六\n周日\n30\n1\n2\n3\n4\n5\n截止提审前跑一遍机型兼容\n6\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n选 10 个厨房收纳候选品\n拍首条样片（收纳盒）\n+4 更多\n7\n把合成动画改成骨骼动画\n8\n截止选 10 个厨房收纳候选品\n9\n截止通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n10\n11\n12\n13\n计划周日对账\n14\n15\n16\n17\n18\n19\n20\n计划周日对账\n21\n22\n23\n24\n25\n26\n27\n计划周日对账\n28\n29\n30\n31\n1\n2\n3\n计划周日对账\n4\n5\n6\n7\n8\n9\n10\n计划周日对账\n2026-12-06 当天\n看当天\n通关第 5 关后仍愿意再玩一次的比例 ≥ 40%\n选 10 个厨房收纳候选品",
+    "mobile-inbox": "Toggle Sidebar\n灵感\n已同步\n灵感\n\n先记一句话，之后再决定它去哪。原文与附件一直保留。\n\n未整理\n已转化\n已归档\n全部\n记下\n未整理\n12/06 07:50\n\n小游戏可以加一个「偷菜」社交玩法，但先别做，单机跑通再说。\n\n未整理\n12/06 07:50\n\n刷到一个卖厨房收纳的号，客单价 79，佣金 20%，评论区都在问尺寸。可以先做一个同款尺寸对比的短视频。\n\n来源链接\n\n转换动作会保留原文、链接与附件，并记录来源；重复点击只返回同一个结果。\n\n今天\n日历\n灵感\n项目",
+    "mobile-settings": "Toggle Sidebar\n设置\n已同步\n账号与设置\n\n电脑和手机共用同一个账号与同一套数据；所有写入都走同一个同步接口。\n\n个人资料\n\n时区决定「今天」的边界，周起始日决定日历的一周从哪天开始。\n\n称呼\n邮箱\n时区\nAsia/Shanghai\n一周从哪天开始\n周一\n保存资料\n外观\n\n明暗主题只存在本机浏览器里，不随账号同步。\n\n主题\n跟随系统\n密码\n\n密码至少 8 位；修改后需要重新登录其他设备。\n\n当前密码\n新密码\n修改\n接入你的 AI\n\n给 AI 发一个只属于这个账号的令牌，它就能读项目上下文、提交整理草稿、建待办。\n\n未启用\n\nMCP 地址\n\nhttp://127.0.0.1:4418/mcp\n复制\n\n请求头：Authorization: Bearer <AI 令牌>；可用工具： list_projects / get_project_context / submit_proje",
+    "mobile-project": "Toggle Sidebar\n项目工作区\n已同步\n项目\n/\n视频带货试跑\n长期业务\n未开始\n固定到侧栏\n编辑\n归档\n概览\n待办\n资料\n复盘1\n简介\n\n厨房与家居小件带货，先跑 10 条样本，跑通选品→脚本→拍摄→发布→复盘。\n\n进度 0%\n待办 3\n待验收 0\n已完成 0\n版本 1\n下一步\n选 10 个厨房收纳候选品\n待办（3）\n看全部\n选 10 个厨房收纳候选品\n12-06\n截止 12-08\n拍首条样片（收纳盒）\n12-06\n#拍摄\n第一条视频复盘\n截止 12-06\n等待\n资料（3）\n去整理\n选品检查清单\n流程\nv1\n运营流程\n流程\nv1\n项目说明\n简介\nv1\n动态\n项目 更新\n12/06 07:50\n项目 创建\n12/06 07:50\n\n创建：12/06 07:50\n\n更新：12/06 07:50\n\n今天\n日历\n灵感\n项目"
+  },
+  "scrollCheck": {
+    "scrollBefore": 134,
+    "clickedDetail": true,
+    "detailUrl": "/task/hyiWcFH0n1oS8T06",
+    "scrollAfter": 134
+  },
+  "offlineCheck": {
+    "offlineName": "离线补传检查 1796514661596",
+    "filled": true,
+    "submitted": true,
+    "queuedCount": 1,
+    "shellOffline": true,
+    "queueAfterReload": 1,
+    "queueAfter": 0,
+    "synced": 1,
+    "cleaned": true
+  },
+  "keyboardCheck": {
+    "keyboardName": "键盘检查 1796514675763",
+    "keyboardUid": "GPeEu37-YRWq0G89",
+    "focused": true,
+    "checkedAfterSpace": null,
+    "checkedAfterSecondSpace": null,
+    "statusAfterSpace": "done",
+    "statusAfterReopen": "not_started",
+    "cleaned": true
+  },
+  "tabCheck": {
+    "stops": 10,
+    "distinct": 9,
+    "lostFocus": false,
+    "ringVisible": true,
+    "navReachable": [
+      "今天",
+      "日历",
+      "灵感",
+      "项目"
+    ],
+    "shiftTabReturnsPrev": true,
+    "sample": [
+      "BUTTON:玄玄鸟待办个人待办与项目",
+      "A:今天",
+      "A:日历",
+      "A:灵感",
+      "A:项目",
+      "BUTTON:老老代laodai@example.com",
+      "BUTTON:Toggle Sidebar",
+      "A:玄鸟待办",
+      "A:今天",
+      "INPUT:全局搜索"
+    ]
+  },
   "errors": [],
   "logs": [
-    "Failed to load resource: the server responded with a status of 401 (Unauthorized) http://127.0.0.1:4000/api/v1/workbench/auth/me"
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized) http://127.0.0.1:4418/api/v1/birdtodo/auth/me"
   ]
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError } from './api';
+import { api, ApiError, consumeCacheFlag } from './api';
 
 export interface UseApiState<T> {
   data: T | null;
@@ -11,7 +11,7 @@ export interface UseApiState<T> {
 
 /**
  * 只读请求：首次加载、依赖变化后刷新；缓存命中时标记来源，
- * 与「离线缓存」显示区分（接口层注入 X-Workbench-Cache 时由 fetch 包装识别）。
+ * 与「离线缓存」显示区分（接口层注入 X-BirdTodo-Cache 时由 fetch 包装识别）。
  */
 export function useApi<T = any>(
   path: string | null,
@@ -40,13 +40,13 @@ export function useApi<T = any>(
       if (mounted.current) {
         setData(result);
         setError(null);
-        setFromCache(false);
+        setFromCache(consumeCacheFlag());
       }
       return result;
     } catch (err: any) {
       if (mounted.current) {
         setError(err instanceof ApiError ? err : new ApiError(0, { code: 'error', message: String(err?.message || err) }));
-        setFromCache(err?.code === 'offline');
+        setFromCache(err?.code === 'offline' || err?.fromCache === true);
       }
       return null;
     } finally {

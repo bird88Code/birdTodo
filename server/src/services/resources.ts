@@ -56,7 +56,7 @@ export function serializeResource(row: any) {
     size: (row.get('size') as number) || null,
     mime: (row.get('mime') as string) || null,
     downloadUrl:
-      (row.get('kind') as string) === 'file' ? `/api/v1/workbench/resources/${row.get('uid')}/download` : (row.get('url') as string),
+      (row.get('kind') as string) === 'file' ? `/api/v1/birdtodo/resources/${row.get('uid')}/download` : (row.get('url') as string),
     createdAt: (row.get('created_at') as Date).toISOString(),
   };
 }

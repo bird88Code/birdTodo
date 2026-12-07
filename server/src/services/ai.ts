@@ -559,8 +559,8 @@ export async function buildInstruction(ctx: Ctx, projectUid?: string) {
     ].join('\n'),
     context,
     endpoint: {
-      submit: 'POST /api/v1/workbench/ai/drafts',
-      context: projectUid ? `GET /api/v1/workbench/projects/${projectUid}/context` : null,
+      submit: 'POST /api/v1/birdtodo/ai/drafts',
+      context: projectUid ? `GET /api/v1/birdtodo/projects/${projectUid}/context` : null,
     },
   };
 }

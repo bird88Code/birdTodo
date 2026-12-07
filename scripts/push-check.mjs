@@ -33,6 +33,10 @@ const CHROME =
   process.env.CHROME ||
   'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const ORIGIN = new URL(APP).origin;
+const DEMO_LOGIN = {
+  email: process.env.SEED_EMAIL || 'demo@example.com',
+  password: process.env.SEED_PASSWORD || 'birdtodo123',
+};
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -180,9 +184,9 @@ async function main() {
   const preLoginErrors = [...cdp.errors];
   const login = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/auth/login', {
+    `fetch('/api/v1/birdtodo/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ email: 'laodai@example.com', password: 'workbench123' })
+      body: JSON.stringify(${JSON.stringify(DEMO_LOGIN)})
     }).then((r) => r.status)`
   );
   cdp.errors.length = 0;
@@ -231,7 +235,7 @@ async function main() {
   await evaluate(cdp, closeNotifications);
 
   const taskPayload = {
-    title: '工作台提醒',
+    title: '玄鸟待办提醒',
     body: '「改期检查」到点了',
     subjectType: 'task',
     subjectUid: 'tsk_pushcheck',

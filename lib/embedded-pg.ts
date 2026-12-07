@@ -5,8 +5,8 @@ import EmbeddedPostgres from 'embedded-postgres';
 const rootDir = path.resolve(__dirname, '..');
 const dataDir = process.env.PG_DATA_DIR || path.join(rootDir, 'data', 'pg');
 const port = Number(process.env.PG_PORT || 5433);
-const user = process.env.PG_USER || 'workbench';
-const password = process.env.PG_PASSWORD || 'workbench';
+const user = process.env.PG_USER || 'birdtodo';
+const password = process.env.PG_PASSWORD || 'birdtodo';
 
 let instance: EmbeddedPostgres | null = null;
 
@@ -24,7 +24,7 @@ export function getInstance() {
   return instance;
 }
 
-export async function startEmbeddedPostgres(database = process.env.PG_DATABASE || 'workbench') {
+export async function startEmbeddedPostgres(database = process.env.PG_DATABASE || 'birdtodo') {
   const pg = getInstance();
   const initialisedFlag = path.join(dataDir, 'PG_VERSION');
   if (!fs.existsSync(initialisedFlag)) {

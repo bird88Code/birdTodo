@@ -1,7 +1,7 @@
 {
-  "name": "副业工作台",
-  "short_name": "工作台",
-  "description": "今天、全部待办、日历、灵感与项目，一套数据的双端工作台",
+  "name": "玄鸟待办",
+  "short_name": "玄鸟待办",
+  "description": "今天、全部待办、日历、灵感与项目，电脑和手机同步",
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",

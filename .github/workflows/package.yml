@@ -1,0 +1,124 @@
+name: package
+
+# 一次提交、一次前端构建，产出网页归档 / Windows 安装包 / Android APK。
+# 与 ci.yml 分开：这里只做打包，不替代网页与 API 的日常检查。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 发布版本（留空则用 package.json 里的版本）
+        required: false
+      channel:
+        description: 渠道（prod / test）
+        required: false
+        default: prod
+      api_base:
+        description: 该渠道的 HTTPS API 地址（prod 默认取 config/channels.json）
+        required: false
+      build_android:
+        description: 是否构建 Android
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CHANNEL: ${{ inputs.channel || 'prod' }}
+      VERSION_ARG: ${{ inputs.version }}
+      API_BASE_ARG: ${{ inputs.api_base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        if: ${{ inputs.build_android != false }}
+        shell: pwsh
+        run: |
+          $sdk = "$env:ANDROID_HOME"
+          $sdkmanager = "$sdk\cmdline-tools\latest\bin\sdkmanager.bat"
+          & $sdkmanager "platform-tools" "platforms;android-36" "platforms;android-37" "build-tools;36.0.0" "ndk;27.2.12479018"
+          "NDK_HOME=$sdk\ndk\27.2.12479018" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Existing checks (types, frontend tests, API tests)
+        run: |
+          npm run typecheck
+          npm run lint:whitespace
+          npm run test
+
+      - name: Android project init (kept in repo; only when missing)
+        if: ${{ inputs.build_android != false }}
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "src-tauri/gen/android")) {
+            node node_modules/@tauri-apps/cli/tauri.js android init --ci
+          }
+
+      - name: Package all targets
+        shell: pwsh
+        env:
+          # 正式 Android 签名走仓库 Secrets；没有就退回 debug 签名，产物只能开发验证
+          BIRDTOO_ANDROID_KEYSTORE: ${{ secrets.BIRDTOO_ANDROID_KEYSTORE }}
+          BIRDTOO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.BIRDTOO_ANDROID_KEYSTORE_PASSWORD }}
+          BIRDTOO_ANDROID_KEY_ALIAS: ${{ secrets.BIRDTOO_ANDROID_KEY_ALIAS }}
+          BIRDTOO_ANDROID_KEY_PASSWORD: ${{ secrets.BIRDTOO_ANDROID_KEY_PASSWORD }}
+        run: |
+          $cliArgs = @("scripts/package/cli.mjs", "all", "--channel", "$env:CHANNEL")
+          if ($env:VERSION_ARG) { $cliArgs += @("--version", $env:VERSION_ARG) }
+          if ($env:API_BASE_ARG) { $cliArgs += @("--api-base", $env:API_BASE_ARG) }
+          if ("${{ inputs.build_android }}" -eq "false") { $cliArgs += "--skip-android" }
+          node @cliArgs
+
+      - name: Upload build manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: |
+            .build/manifest.json
+            release/*.json
+          if-no-files-found: warn
+
+      - name: Upload deliverables
+        uses: actions/upload-artifact@v4
+        with:
+          name: birdtodo-${{ env.CHANNEL }}
+          path: |
+            release/*.exe
+            release/*.apk
+            release/*.tar.gz
+            release/*.json
+            release/*-certs.txt
+          if-no-files-found: error

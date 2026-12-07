@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ function weekdayLabels(weekStart: number) {
 
 export function CalendarPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const { today, refreshKey, bumpRefresh, user, toast } = useApp();
   const [focusDate, setFocusDate] = React.useState<string | null>(params.get('date'));
   const [dialog, setDialog] = React.useState<{ open: boolean; event?: CalendarEvent | null; defaults?: { date?: string; time?: string } }>({ open: false });
@@ -126,7 +127,7 @@ export function CalendarPage() {
 
   const onDrop = (day: string, event: React.DragEvent) => {
     event.preventDefault();
-    const raw = event.dataTransfer.getData('application/workbench-task');
+    const raw = event.dataTransfer.getData('application/birdtodo-task');
     if (!raw) return;
     try {
       const { uid, revision } = JSON.parse(raw);
@@ -143,7 +144,8 @@ export function CalendarPage() {
         .then((event) => setDialog({ open: true, event: { ...event, startDate: item.date } }))
         .catch(() => toast({ title: '日程已不可用', tone: 'error' }));
     } else if (item.kind === 'task' || item.kind === 'task_due') {
-      window.location.assign(`/task/${item.task!.uid}`);
+      // 走路由跳转而不是改 location：安装版用的是 hash 路由，整页跳转会丢掉路由上下文
+      navigate(`/task/${item.task!.uid}`);
     }
   };
 
@@ -235,28 +237,28 @@ export function CalendarPage() {
                 return (
                   <div
                     key={day}
-                    className={`min-h-[6.5rem] border-r p-1 last:border-r-0 ${inMonth ? '' : 'bg-muted/20'}`}
+                    className={`min-h-[3.75rem] border-r p-0.5 last:border-r-0 md:min-h-[6.5rem] md:p-1 ${inMonth ? '' : 'bg-muted/20'}`}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => onDrop(day, e)}
                   >
                     <div className="mb-1 flex items-center justify-between px-0.5">
                       <button
                         type="button"
-                        onClick={() => setParam({ date: day, view: 'day' })}
-                        className={`flex size-6 items-center justify-center rounded-full text-xs ${isToday ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
+                        onClick={() => setParam({ date: day, view: 'month' })}
+                        className={`flex size-5 items-center justify-center rounded-full text-[11px] md:size-6 md:text-xs ${isToday ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
                       >
                         {Number(day.slice(8))}
                       </button>
                       <button
                         type="button"
-                        className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-accent hover:opacity-100 focus:opacity-100 group-hover:opacity-100"
+                        className="hidden rounded p-0.5 text-muted-foreground hover:bg-accent md:block md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
                         onClick={() => quickAdd(day, 'task')}
                         aria-label={`在 ${day} 新增待办`}
                       >
                         <Plus className="size-3" />
                       </button>
                     </div>
-                    <div className="space-y-0.5">
+                    <div className="hidden space-y-0.5 md:block">
                       {items.slice(0, 3).map((item, idx) => (
                         <CalendarChip key={`${item.kind}-${item.task?.uid ?? item.event?.uid}-${idx}`} item={item} onOpen={openItem} onDrop={onDrop} />
                       ))}
@@ -265,6 +267,23 @@ export function CalendarPage() {
                           +{items.length - 3} 更多
                         </button>
                       ) : null}
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-0.5 px-0.5 pt-0.5 md:hidden">
+                      {items.slice(0, 4).map((item, idx) => (
+                        <span
+                          key={`${item.kind}-${idx}`}
+                          className={`size-1.5 rounded-full ${
+                            item.kind === 'event'
+                              ? 'bg-emerald-500'
+                              : item.kind === 'feed_event'
+                              ? 'bg-slate-400'
+                              : item.isDueMarker
+                              ? 'bg-destructive'
+                              : 'bg-primary'
+                          }`}
+                        />
+                      ))}
+                      {items.length > 4 ? <span className="text-[8px] leading-none text-muted-foreground">+{items.length - 4}</span> : null}
                     </div>
                   </div>
                 );
@@ -462,7 +481,7 @@ function CalendarChip({
       draggable={draggable}
       onDragStart={(e) => {
         if (!task) return;
-        e.dataTransfer.setData('application/workbench-task', JSON.stringify({ uid: task.uid, revision: task.revision }));
+        e.dataTransfer.setData('application/birdtodo-task', JSON.stringify({ uid: task.uid, revision: task.revision }));
       }}
       onDragOver={(e) => {
         if (draggable) e.preventDefault();

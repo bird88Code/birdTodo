@@ -49,7 +49,8 @@ export function createApp(): Express {
   app.get('/mcp', mcpInfo);
   app.post('/mcp', requireAuth, express.json({ limit: '4mb' }), handleMcp);
 
-  app.use('/api/v1/workbench', buildRouter());
+  // 兼容仍使用旧地址的 PWA、分享链接和 API 客户端。
+  app.use(['/api/v1/birdtodo', '/api/v1/workbench'], buildRouter());
 
   // PWA 与静态资源
   const publicDir = path.join(config.rootDir, 'client', 'public');
@@ -68,6 +69,11 @@ export function createApp(): Express {
         },
       })
     );
+    // 缺失的静态资源必须 404，不能回落成 index.html：
+    // 浏览器会把 HTML 当 JS 解析而报 MIME 错误，旧缓存指向已删除的 chunk 时就是白屏。
+    app.use('/assets', (_req, res) => {
+      res.status(404).type('text/plain').send('Not Found');
+    });
     app.get(/^\/(?!api|mcp|healthz).*/, (_req, res) => {
       res.sendFile(path.join(dist, 'index.html'));
     });

@@ -12,8 +12,8 @@ const execFileAsync = promisify(execFile);
 const rootDir = ROOT_DIR;
 const dataDir = process.env.PG_DATA_DIR || path.join(rootDir, 'data', 'pg');
 const port = Number(process.env.PG_PORT || process.env.DB_PORT || 5433);
-const user = process.env.PG_USER || process.env.DB_USER || 'workbench';
-const password = process.env.PG_PASSWORD || process.env.DB_PASSWORD || 'workbench';
+const user = process.env.PG_USER || process.env.DB_USER || 'birdtodo';
+const password = process.env.PG_PASSWORD || process.env.DB_PASSWORD || 'birdtodo';
 
 let instance: EmbeddedPostgresType | null = null;
 
@@ -140,7 +140,7 @@ async function ensureDatabaseExists(database: string) {
   }
 }
 
-export async function startEmbeddedPostgres(database = process.env.DB_NAME || 'workbench') {
+export async function startEmbeddedPostgres(database = process.env.DB_NAME || 'birdtodo') {
   // 端口上已有 postgres 在跑（典型：`db:up` 常驻、或数据脚本拉起过库之后，
   // 再跑 `npm start` / `npm run dev`）→ 直接复用，不再 spawn。
   // 以前无条件 new + start()，会撞 `postmaster.pid` 锁，应用启动直接崩

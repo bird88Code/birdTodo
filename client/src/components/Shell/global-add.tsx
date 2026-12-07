@@ -12,7 +12,7 @@ import { api, Project } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { mutate, newClientUid } from '@/lib/offline';
 
-export type AddTab = 'task' | 'idea' | 'event';
+export type AddTab = 'task' | 'idea' | 'event' | 'note';
 
 interface GlobalAddContextValue {
   openAdd: (tab?: AddTab) => void;
@@ -29,6 +29,7 @@ export function useGlobalAdd() {
 }
 
 function defaultTabForPath(pathname: string): AddTab {
+  if (pathname.startsWith('/notes')) return 'note';
   if (pathname.startsWith('/inbox')) return 'idea';
   if (pathname.startsWith('/calendar')) return 'event';
   return 'task';
@@ -74,8 +75,9 @@ export function GlobalAdd({ children }: { children: React.ReactNode }) {
             <DialogDescription>只填一行也能存下；联网时立即写入，离线时进入待同步队列。</DialogDescription>
           </DialogHeader>
           <Tabs value={tab} onValueChange={(v) => setTab(v as AddTab)}>
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="task">待办</TabsTrigger>
+              <TabsTrigger value="note">笔记</TabsTrigger>
               <TabsTrigger value="idea">灵感</TabsTrigger>
               <TabsTrigger value="event">日程</TabsTrigger>
             </TabsList>
@@ -85,6 +87,16 @@ export function GlobalAdd({ children }: { children: React.ReactNode }) {
                   setOpen(false);
                   bumpRefresh();
                   if (href) navigate(href);
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="note" className="pt-3">
+              <NoteTab
+                onDone={(uid) => {
+                  setOpen(false);
+                  bumpRefresh();
+                  toast({ title: '笔记已创建', tone: 'success' });
+                  navigate(`/note/${uid}`);
                 }}
               />
             </TabsContent>
@@ -195,6 +207,102 @@ function TaskTab({ onDone }: { onDone: (href?: string) => void }) {
       <div className="flex justify-end gap-2 pt-1">
         <Button type="submit" disabled={busy || !name.trim()}>
           {busy ? '保存中…' : '创建'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function NoteTab({ onDone }: { onDone: (uid: string) => void }) {
+  const { user, toast } = useApp();
+  const projects = useProjects();
+  const [title, setTitle] = React.useState('');
+  const [body, setBody] = React.useState('');
+  const [noteType, setNoteType] = React.useState('note');
+  const [projectUid, setProjectUid] = React.useState('none');
+  const [busy, setBusy] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!title.trim() || !user) return;
+    setBusy(true);
+    const uid = newClientUid('n');
+    try {
+      const res = await mutate(user.id, {
+        type: 'note.create',
+        entityType: 'note',
+        entityUid: uid,
+        payload: {
+          uid,
+          title: title.trim(),
+          bodyMarkdown: body,
+          noteType,
+          projectUid: projectUid === 'none' ? null : projectUid,
+        },
+      });
+      const createdUid = res.response?.uid ?? uid;
+      if (res.queued) toast({ title: '笔记已本地保存', description: '联网后自动补传', tone: 'default' });
+      onDone(createdUid);
+    } catch (err: any) {
+      toast({ title: '创建失败', description: err?.message, tone: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="space-y-3" onSubmit={submit}>
+      <div className="space-y-1.5">
+        <Label htmlFor="add-note-title">标题</Label>
+        <Input id="add-note-title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例如：这个项目的三条关键判断" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label>类型</Label>
+          <Select value={noteType} onValueChange={setNoteType}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="note">资料</SelectItem>
+              <SelectItem value="spec">功能规格</SelectItem>
+              <SelectItem value="workflow">流程</SelectItem>
+              <SelectItem value="review">复盘</SelectItem>
+              <SelectItem value="output">产出</SelectItem>
+              <SelectItem value="asset">资产</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>归属项目</Label>
+          <Select value={projectUid} onValueChange={setProjectUid}>
+            <SelectTrigger>
+              <SelectValue placeholder="个人笔记" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">个人笔记</SelectItem>
+              {projects.map((p) => (
+                <SelectItem key={p.uid} value={p.uid}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="add-note-body">正文</Label>
+        <Textarea
+          id="add-note-body"
+          rows={4}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="可以先写一段，之后在笔记页继续完善。"
+        />
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={busy || !title.trim()}>
+          {busy ? '保存中…' : '创建笔记'}
         </Button>
       </div>
     </form>

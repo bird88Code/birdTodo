@@ -8,7 +8,16 @@
  *  - 保留 SidebarProvider / SidebarInset / collapsible="icon" 结构与折叠行为
  */
 import * as React from 'react';
-import { CalendarDays, FolderKanban, Lightbulb, Sun } from 'lucide-react';
+import {
+  Activity,
+  CalendarDays,
+  FolderKanban,
+  House,
+  Lightbulb,
+  ListTodo,
+  NotebookPen,
+  Plus,
+} from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import { NavMain, type NavMainItem } from './nav-main';
@@ -16,7 +25,7 @@ import { NavProjects } from './nav-projects';
 import { NavUser } from './nav-user';
 import { AppHeader } from './app-header';
 import { MobileNav } from './mobile-nav';
-import { GlobalAdd } from './global-add';
+import { GlobalAdd, useGlobalAdd } from './global-add';
 import { SyncPanel } from './sync-panel';
 import { ScrollMemory } from './scroll-memory';
 import {
@@ -28,6 +37,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { Toaster } from './toaster';
 import { useApp } from '@/lib/app-context';
@@ -35,20 +45,27 @@ import { api } from '@/lib/api';
 
 const navMain: NavMainItem[] = [
   {
-    title: '今天',
+    title: '首页',
     url: '/today',
-    icon: Sun,
-    match: (path) => path === '/today' || path.startsWith('/today/'),
-    items: [{ title: '全部待办', url: '/tasks' }],
+    icon: House,
+    match: (path) => path === '/today' || path === '/',
   },
-  { title: '日历', url: '/calendar', icon: CalendarDays, match: (path) => path.startsWith('/calendar') },
-  { title: '灵感', url: '/inbox', icon: Lightbulb, match: (path) => path.startsWith('/inbox') || path.startsWith('/ideas') },
+  {
+    title: '待办',
+    url: '/tasks',
+    icon: ListTodo,
+    match: (path) => path.startsWith('/tasks') || path.startsWith('/task/'),
+  },
+  { title: '笔记', url: '/notes', icon: NotebookPen, match: (path) => path.startsWith('/notes') || path.startsWith('/note/') },
   {
     title: '项目',
     url: '/projects',
     icon: FolderKanban,
     match: (path) => path.startsWith('/projects') || path.startsWith('/project/'),
   },
+  { title: '灵感', url: '/inbox', icon: Lightbulb, match: (path) => path.startsWith('/inbox') || path.startsWith('/ideas') },
+  { title: '日历', url: '/calendar', icon: CalendarDays, match: (path) => path.startsWith('/calendar') },
+  { title: '日志', url: '/logs', icon: Activity, match: (path) => path.startsWith('/logs') },
 ];
 
 function readSidebarCookie(defaultOpen = true) {
@@ -57,9 +74,14 @@ function readSidebarCookie(defaultOpen = true) {
   return match ? match[1] === 'true' : defaultOpen;
 }
 
+function defaultSidebarOpen() {
+  if (typeof window !== 'undefined' && window.innerWidth < 1180) return false;
+  return readSidebarCookie(true);
+}
+
 export function AppShell() {
   const { pinnedProjects, reloadPinned, toast } = useApp();
-  const [defaultOpen] = React.useState(() => readSidebarCookie(true));
+  const [defaultOpen] = React.useState(defaultSidebarOpen);
 
   const unpin = React.useCallback(
     async (project: { uid: string; name: string }) => {
@@ -76,25 +98,29 @@ export function AppShell() {
 
   return (
     <GlobalAdd>
-      <SidebarProvider defaultOpen={defaultOpen}>
+      <SidebarProvider
+        defaultOpen={defaultOpen}
+        style={{ '--sidebar-width': '220px', '--sidebar-width-icon': '86px' } as React.CSSProperties}
+      >
         <Sidebar collapsible="icon">
-          <SidebarHeader>
+          <SidebarHeader className="gap-1 px-2 pt-2">
             <SidebarMenuWrapper>
               <BrandMark />
             </SidebarMenuWrapper>
+            <QuickCreate />
           </SidebarHeader>
           <SidebarContent>
             <NavMain items={navMain} />
             <NavProjects projects={pinnedProjects} onUnpin={unpin} />
           </SidebarContent>
-          <SidebarFooter>
+          <SidebarFooter className="px-2 pb-2">
             <NavUser />
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>
-        <SidebarInset>
+        <SidebarInset className="min-w-0 bg-background">
           <AppHeader trigger={<SidebarTrigger className="-ml-1" />} />
-          <main className="mobile-nav-pad flex flex-1 flex-col gap-4 px-3 pb-4 pt-1 md:px-6">
+          <main className="mobile-nav-pad flex flex-1 flex-col gap-4 px-4 pb-6 pt-3 md:px-6 md:pt-4">
             <Outlet />
           </main>
         </SidebarInset>
@@ -111,21 +137,41 @@ function SidebarMenuWrapper({ children }: { children: React.ReactNode }) {
   return <div className="group-data-[collapsible=icon]:px-0">{children}</div>;
 }
 
+function QuickCreate() {
+  const { openAdd } = useGlobalAdd();
+  const { state, isMobile } = useSidebar();
+  const collapsed = state === 'collapsed' && !isMobile;
+
+  return (
+    <button
+      type="button"
+      onClick={() => openAdd()}
+      className={`flex min-h-10 items-center gap-2 rounded-xl bg-[#d4dfff] px-2.5 text-sm font-semibold text-[#15399e] transition-colors hover:bg-[#c5d5ff] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 ${
+        collapsed ? 'justify-center' : ''
+      }`}
+      title="快速新建（Ctrl/⌘ + K）"
+    >
+      <Plus className="size-4 shrink-0" />
+      {!collapsed ? <span className="truncate">快速新建</span> : null}
+    </button>
+  );
+}
+
 function BrandMark() {
   const navigate = useNavigate();
   return (
     <button
       type="button"
       onClick={() => navigate('/today')}
-      className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent group-data-[collapsible=icon]:justify-center"
-      title="副业工作台"
+      className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left hover:bg-sidebar-accent group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+      title="玄鸟待办"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-        台
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2047bd] text-sm font-semibold text-white shadow-sm">
+        玄
       </span>
       <span className="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-        <span className="truncate text-sm font-semibold">副业工作台</span>
-        <span className="truncate text-xs text-muted-foreground">个人工作台</span>
+        <span className="truncate text-[15px] font-semibold leading-tight text-sidebar-foreground">玄鸟待办</span>
+        <span className="truncate text-[10px] uppercase tracking-[0.14em] text-sidebar-foreground/60">birdTodo</span>
       </span>
     </button>
   );

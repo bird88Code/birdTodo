@@ -72,9 +72,9 @@ export function NavProjects({
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel>固定项目</SidebarGroupLabel>
+      <SidebarGroupLabel>我的项目</SidebarGroupLabel>
       <SidebarMenu>
-        {projects.map((item) => (
+        {projects.map((item, index) => (
           <SidebarMenuItem key={item.uid}>
             <SidebarMenuButton asChild>
               <a
@@ -84,7 +84,7 @@ export function NavProjects({
                   navigate(`/project/${item.uid}`);
                 }}
               >
-                <Folder />
+                <span className={`size-2.5 shrink-0 rounded-full ${projectDotClass(index)}`} aria-hidden />
                 <span>{item.name}</span>
               </a>
             </SidebarMenuButton>
@@ -120,4 +120,8 @@ export function NavProjects({
 
 function DropdownMenuLabel({ children }: { children: React.ReactNode }) {
   return <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{children}</div>;
+}
+
+function projectDotClass(index: number) {
+  return ['bg-[#8d5bb8]', 'bg-[#2f7d5b]', 'bg-[#b87918]', 'bg-[#2c56c9]'][index % 4];
 }

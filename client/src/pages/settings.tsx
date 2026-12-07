@@ -30,6 +30,9 @@ import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useApi } from '@/lib/use-api';
 import { applyTheme, loadTheme, saveTheme, type Theme } from '@/lib/theme';
+import { downloadFromApi, pickImportFile } from '@/lib/platform/files';
+import { notificationPermission, showTestNotification } from '@/lib/platform/reminders';
+import { buildId, channel, isInstalledApp, mcpEndpoint, platform } from '@/lib/platform/runtime';
 
 const TIMEZONES = [
   'Asia/Shanghai',
@@ -77,6 +80,59 @@ function fmtTime(value?: string | null) {
   return value ? new Date(value).toLocaleString('zh-CN') : '—';
 }
 
+/** 版本与构建标识：安装版能直接核对发布清单。 */
+function BuildSection() {
+  const [info, setInfo] = React.useState<{
+    version: string;
+    buildId: string;
+    apiBase: string;
+    platform: string;
+    credentialBackend: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!isInstalledApp) {
+      setInfo({ version: 'web', buildId, apiBase: window.location.origin, platform: 'web', credentialBackend: 'cookie' });
+      return;
+    }
+    let alive = true;
+    import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke<any>('runtime_info'))
+      .then((value) => {
+        if (alive) setInfo(value);
+      })
+      .catch(() => {
+        /* 取不到就显示构建常量 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <SectionCard
+      icon={HardDrive}
+      title="版本与构建"
+      description="发布清单里记录的前端摘要、版本和渠道，可以和这里逐项核对。"
+    >
+      <dl className="grid gap-1.5 text-xs sm:grid-cols-[120px_1fr]">
+        <dt className="text-muted-foreground">版本</dt>
+        <dd className="font-mono">{info?.version ?? '—'}</dd>
+        <dt className="text-muted-foreground">构建标识</dt>
+        <dd className="break-all font-mono">{info?.buildId ?? buildId}</dd>
+        <dt className="text-muted-foreground">渠道</dt>
+        <dd className="font-mono">{channel}</dd>
+        <dt className="text-muted-foreground">接口地址</dt>
+        <dd className="break-all font-mono">{info?.apiBase || (isInstalledApp ? '—' : window.location.origin)}</dd>
+        <dt className="text-muted-foreground">运行平台</dt>
+        <dd className="font-mono">{info?.platform ?? platform}</dd>
+        <dt className="text-muted-foreground">凭据存储</dt>
+        <dd className="font-mono">{info?.credentialBackend ?? '—'}</dd>
+      </dl>
+    </SectionCard>
+  );
+}
+
 export function SettingsPage() {
   const { user } = useApp();
   const summaryRes = useApi<Record<string, number>>('/auth/summary', undefined, []);
@@ -106,6 +162,8 @@ export function SettingsPage() {
           backupRes.reload();
         }}
       />
+
+      <BuildSection />
 
       <section className="rounded-xl border bg-card p-4 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
@@ -306,7 +364,7 @@ function AiSection() {
     toast({ title: '已复制', tone: 'success' });
   };
 
-  const endpoint = `${window.location.origin}/mcp`;
+  const endpoint = mcpEndpoint();
   const active = tokenRes.data?.active;
 
   return (
@@ -375,6 +433,81 @@ function urlBase64ToUint8Array(base64String: string) {
 }
 
 function NotificationSection({ status }: { status: any }) {
+  // 网页走 Web Push，安装版走系统通知与系统闹钟，两边入口不同但都来自同一份服务端提醒
+  return isInstalledApp ? <InstalledReminderSection /> : <WebPushSection status={status} />;
+}
+
+function InstalledReminderSection() {
+  const { toast, pendingCount } = useApp();
+  const res = useApi<{ items: any[] }>('/reminders', { filter: 'upcoming' }, []);
+  const [permission, setPermission] = React.useState<'granted' | 'denied' | 'prompt' | 'unsupported'>('prompt');
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    void notificationPermission().then(setPermission);
+  }, []);
+
+  const enable = async () => {
+    setBusy(true);
+    try {
+      const ok = await showTestNotification('玄鸟待办', '提醒通道已打通，到点会在这里弹出。');
+      setPermission(await notificationPermission());
+      toast({
+        title: ok ? '系统提醒已开启' : '没有获得通知权限',
+        description: ok ? '保持应用运行（可最小化），已同步的提醒会按计划弹出' : '可到系统设置里允许玄鸟待办发送通知',
+        tone: ok ? 'success' : 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upcoming = (res.data?.items ?? []).filter((item) => item.state === 'pending').slice(0, 20);
+
+  return (
+    <SectionCard
+      icon={BellRing}
+      title="提醒与通知"
+      description="安装版用系统通知投递已同步的提醒，改期或取消会在下次同步后自动重排。"
+      action={<Badge variant="outline">{permission === 'granted' ? '系统通知已授权' : '需要授权'}</Badge>}
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={enable} disabled={busy}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" />}
+            {permission === 'granted' ? '发一条测试通知' : '开启系统通知'}
+          </Button>
+          <span className="text-xs text-muted-foreground">权限状态：{permission}</span>
+          {pendingCount ? <span className="text-xs text-muted-foreground">待补传操作 {pendingCount} 条</span> : null}
+        </div>
+
+        <div>
+          <p className="mb-1 text-xs font-medium">接下来要响的提醒</p>
+          <ul className="space-y-1 text-xs">
+            {upcoming.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center gap-2 rounded border px-2 py-1">
+                <Badge variant="secondary" className="h-4 px-1 text-[10px]">
+                  {item.subjectType === 'task' ? '待办' : '日程'}
+                </Badge>
+                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                <span className="text-muted-foreground">{fmtTime(item.fireAt)}</span>
+              </li>
+            ))}
+            {!upcoming.length ? <li className="text-muted-foreground">还没有待响的提醒。</li> : null}
+          </ul>
+        </div>
+
+        <p className="text-[11px] text-muted-foreground">
+          {platform === 'android'
+            ? 'Android 用系统闹钟排期，正常退到后台或锁屏后仍会提醒；被系统「强行停止」后需重新打开应用。'
+            : 'Windows 在应用运行或最小化时提醒；关掉进程后不会补发，重新打开应用会重新同步计划。'}
+        </p>
+      </div>
+    </SectionCard>
+  );
+}
+
+function WebPushSection({ status }: { status: any }) {
   const { toast } = useApp();
   const subsRes = useApi<{ items: { uid: string; endpoint: string; deviceLabel: string; lastSeenAt: string }[] }>(
     '/push/subscriptions',
@@ -549,8 +682,23 @@ function CalendarSection() {
 
   const today = new Date().toISOString().slice(0, 10);
 
+  const pickIcs = async () => {
+    const picked = await pickImportFile('.ics,text/calendar');
+    if (picked) await importIcs(picked);
+  };
+
+  const exportToday = async () => {
+    try {
+      const result = await downloadFromApi(`/calendar/export?from=${today}&to=${today}`, `birdtodo-${today}.ics`);
+      if (result.reason === 'cancelled') toast({ title: '已取消保存', tone: 'default' });
+      else if (result.saved) toast({ title: '日程已导出', description: result.path, tone: 'success' });
+    } catch (err: any) {
+      toast({ title: '导出失败', description: err?.message, tone: 'error' });
+    }
+  };
+
   return (
-    <SectionCard icon={CalendarDays} title="日历订阅与 ICS" description="把外部日历订阅进来，或把本工作台的日程导出成 .ics。">
+    <SectionCard icon={CalendarDays} title="日历订阅与 ICS" description="把外部日历订阅进来，或把玄鸟待办的日程导出成 .ics。">
       <div className="space-y-3">
         <form className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]" onSubmit={addFeed}>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="订阅名称（例如 公司日历）" />
@@ -582,24 +730,12 @@ function CalendarSection() {
         <Separator />
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-xs hover:bg-accent">
+          <Button size="sm" variant="outline" onClick={pickIcs} disabled={icsBusy}>
             {icsBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
             导入 .ics 文件
-            <input
-              type="file"
-              accept=".ics,text/calendar"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void importIcs(file);
-                e.target.value = '';
-              }}
-            />
-          </label>
-          <Button size="sm" variant="outline" asChild>
-            <a href={`/api/v1/workbench/calendar/export?from=${today}&to=${today}`} target="_blank" rel="noreferrer">
-              <Download className="size-3.5" /> 导出今天的日程
-            </a>
+          </Button>
+          <Button size="sm" variant="outline" onClick={exportToday}>
+            <Download className="size-3.5" /> 导出今天的日程
           </Button>
         </div>
       </div>
@@ -675,6 +811,22 @@ function DataSection({
     }
   };
 
+  const saveExport = async () => {
+    if (!exportJob) return;
+    try {
+      const result = await downloadFromApi(`/exports/${exportJob.uid}/download`, exportJob.filename);
+      if (result.reason === 'cancelled') toast({ title: '已取消保存', tone: 'default' });
+      else if (result.saved) toast({ title: '已保存', description: result.path, tone: 'success' });
+    } catch (err: any) {
+      toast({ title: '下载失败', description: err?.message, tone: 'error' });
+    }
+  };
+
+  const pickImport = async () => {
+    const file = await pickImportFile();
+    if (file) await previewImport(file);
+  };
+
   return (
     <SectionCard icon={DatabaseBackup} title="导出、导入与备份" description="整套数据都在这个服务里；导出的 JSON 就是完整备份，可以原样导回。">
       <div className="space-y-4">
@@ -709,10 +861,8 @@ function DataSection({
               </Button>
             ))}
             {exportJob ? (
-              <Button size="sm" asChild>
-                <a href={`/api/v1/workbench/exports/${exportJob.uid}/download`} target="_blank" rel="noreferrer">
-                  <Download className="size-4" /> 下载 {exportJob.filename}
-                </a>
+              <Button size="sm" onClick={saveExport}>
+                <Download className="size-4" /> 下载 {exportJob.filename}
               </Button>
             ) : null}
           </div>
@@ -730,22 +880,13 @@ function DataSection({
               <SelectContent>
                 <SelectItem value="tasks_csv">待办 CSV</SelectItem>
                 <SelectItem value="notes_md">资料 Markdown</SelectItem>
-                <SelectItem value="workspace_json">工作台备份 JSON</SelectItem>
+                <SelectItem value="workspace_json">玄鸟待办备份 JSON</SelectItem>
                 <SelectItem value="events_ics">日程 ICS</SelectItem>
               </SelectContent>
             </Select>
-            <label className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border px-3 py-1.5 text-xs hover:bg-accent">
+            <Button size="sm" variant="outline" onClick={pickImport} disabled={busy}>
               <Upload className="size-3.5" /> 选文件
-              <input
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void previewImport(file);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            </Button>
             <Button size="sm" variant="outline" onClick={() => previewImport()} disabled={busy || !importText.trim()}>
               预览文本
             </Button>
@@ -821,7 +962,7 @@ function DataSection({
               <Cloud className="size-3.5" /> 恢复方式
             </p>
             <p className="mt-1">
-              用「工作台备份 JSON」导入即可；导入前会先预览比对，已存在同源 uid 的记录会被跳过，不会重复写入。数据库层面可用{' '}
+              用「玄鸟待办备份 JSON」导入即可；导入前会先预览比对，已存在同源 uid 的记录会被跳过，不会重复写入。数据库层面可用{' '}
               <code>pg_dump</code> / <code>pg_restore</code>，步骤见仓库 docs/DEPLOY.md。
             </p>
           </div>

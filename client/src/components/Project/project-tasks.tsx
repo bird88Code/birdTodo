@@ -200,7 +200,7 @@ function ProjectBoard({
             onDrop={(e) => {
               e.preventDefault();
               setDragOver(null);
-              const raw = e.dataTransfer.getData('application/workbench-task');
+              const raw = e.dataTransfer.getData('application/birdtodo-task');
               if (!raw) return;
               const parsed = JSON.parse(raw);
               const task = column.items.concat(board.columns.flatMap((c: any) => c.items)).find((t: Task) => t.uid === parsed.uid);
@@ -221,7 +221,7 @@ function ProjectBoard({
                 <div
                   key={task.uid}
                   draggable
-                  onDragStart={(e) => e.dataTransfer.setData('application/workbench-task', JSON.stringify({ uid: task.uid, revision: task.revision }))}
+                  onDragStart={(e) => e.dataTransfer.setData('application/birdtodo-task', JSON.stringify({ uid: task.uid, revision: task.revision }))}
                   className="cursor-grab rounded-lg border bg-card p-2 text-xs shadow-sm active:cursor-grabbing"
                 >
                   <Link to={`/task/${task.uid}`} className="block truncate font-medium hover:underline">

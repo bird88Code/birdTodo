@@ -21,6 +21,6 @@ export async function ensureDatabase() {
     // 连不上：数据库没起或还没建库，继续往下走
   }
 
-  await startEmbeddedPostgres(process.env.DB_NAME || 'workbench');
+  await startEmbeddedPostgres(process.env.DB_NAME || 'birdtodo');
   return true;
 }

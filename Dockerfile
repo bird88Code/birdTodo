@@ -1,9 +1,9 @@
-# 副业工作台 —— 容器镜像（生产用）
+# 玄鸟待办 —— 容器镜像（生产用）
 #
 # 三阶段：装全量依赖 → 构建 → 只留运行时依赖。
 # 运行时镜像不含 tsx 等开发依赖，迁移走编译产物 server/src/cli/migrate.ts。
 #
-# 构建：  docker build -t workbench:1.0.0 .
+# 构建：  docker build -t birdtodo:1.0.0 .
 # 运行：  docker compose up -d   （见 docker-compose.yml，连外部 PostgreSQL）
 #
 # 注意：镜像里默认 DATA_DIR=/data，附件、导出、备份、会话密钥都落在这里，必须挂卷。

@@ -1,3 +1,8 @@
+import { clearSessionToken } from './platform/credentials';
+import { cacheRead, cacheWrite } from './platform/cache';
+import { API_PREFIX, apiOrigin } from './platform/runtime';
+import { platformFetch } from './platform/transport';
+
 export interface ApiErrorShape {
   code: string;
   message: string;
@@ -10,6 +15,8 @@ export class ApiError extends Error {
   code: string;
   fields?: Record<string, string>;
   details?: any;
+  /** 命中了本地缓存：界面可以提示「离线，显示上次结果」 */
+  fromCache?: boolean;
   constructor(status: number, body: ApiErrorShape) {
     super(body?.message || '请求失败');
     this.status = status;
@@ -19,7 +26,15 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = '/api/v1/workbench';
+const BASE = API_PREFIX;
+
+/** 最近一次请求是否由本地缓存应答，供界面标注「离线，显示上次结果」。 */
+let servedFromCache = false;
+export function consumeCacheFlag() {
+  const value = servedFromCache;
+  servedFromCache = false;
+  return value;
+}
 
 let sessionExpiredHandler: (() => void) | null = null;
 export function onSessionExpired(fn: () => void) {
@@ -40,7 +55,7 @@ export async function apiFetch<T = any>(
   path: string,
   options: { method?: string; body?: unknown; query?: Record<string, unknown> } = {}
 ): Promise<T> {
-  const url = new URL(`${BASE}${path}`, window.location.origin);
+  const url = new URL(`${BASE}${path}`, apiOrigin || window.location.origin);
   if (options.query) {
     for (const [key, value] of Object.entries(options.query)) {
       if (value === undefined || value === null || value === '') continue;
@@ -56,19 +71,31 @@ export async function apiFetch<T = any>(
     body = JSON.stringify(options.body);
   }
 
+  const method = options.method || (body ? 'POST' : 'GET');
+  const cacheable = method === 'GET';
+  servedFromCache = false;
+
   let res: Response;
   try {
-    res = await fetch(url.toString(), {
-      method: options.method || (body ? 'POST' : 'GET'),
-      headers,
-      body,
-      credentials: 'include',
-    });
-  } catch (err) {
-    throw new ApiError(0, { code: 'offline', message: '网络不可用，操作已进入待同步队列' });
+    res = await platformFetch(url.toString(), { method, headers, body });
+  } catch (err: any) {
+    // 请求没发出去（断网、域名不可达、连接被重置）。安装版先用本地缓存顶住，
+    // 是否进入待同步队列由 offline.mutate 决定，不要替调用方承诺已入队。
+    if (cacheable) {
+      const cached = await cacheRead<T>(url.toString());
+      if (cached !== undefined) {
+        servedFromCache = true;
+        const error = new ApiError(0, { code: 'offline_cached', message: '当前处于离线状态，显示的是上次加载的内容' });
+        error.fromCache = true;
+        if (cached === null) throw error;
+        return cached as T;
+      }
+    }
+    throw new ApiError(0, { code: 'offline', message: '无法连接服务器，请检查网络后重试' });
   }
 
   if (res.status === 401) {
+    void clearSessionToken();
     sessionExpiredHandler?.();
     throw new ApiError(401, { code: 'unauthorized', message: '会话已失效，请重新登录' });
   }
@@ -77,7 +104,9 @@ export async function apiFetch<T = any>(
     throw new ApiError(res.status, parsed || { code: 'error', message: `请求失败（${res.status}）` });
   }
   if (res.status === 204) return null as T;
-  return (await parse(res)) as T;
+  const data = (await parse(res)) as T;
+  if (cacheable) void cacheWrite(url.toString(), data);
+  return data;
 }
 
 export const api = {

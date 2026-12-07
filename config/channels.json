@@ -1,0 +1,17 @@
+{
+  "prod": {
+    "apiBase": "https://birdtodo.bird88.cn",
+    "identifier": "cn.bird88.birdtodo",
+    "productName": "玄鸟待办",
+    "appIdSuffix": "",
+    "signing": "release"
+  },
+  "test": {
+    "apiBase": "",
+    "apiBaseHint": "测试渠道必须显式传入 --api-base（隔离的 HTTPS 环境）",
+    "identifier": "cn.bird88.birdtodo.test",
+    "productName": "玄鸟待办 测试",
+    "appIdSuffix": ".test",
+    "signing": "debug"
+  }
+}

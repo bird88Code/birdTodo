@@ -274,7 +274,7 @@ export function CreateProjectDialog({
         <form className="space-y-3" onSubmit={submit}>
           <div className="space-y-1.5">
             <Label htmlFor="project-name">名称</Label>
-            <Input id="project-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：像素农场小游戏" />
+            <Input id="project-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：新项目" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="project-desc">简介（可选）</Label>

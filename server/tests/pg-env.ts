@@ -10,9 +10,9 @@ const EXTERNAL_PG = process.env.TEST_EXTERNAL_PG === '1';
 process.env.NODE_ENV = 'test';
 process.env.DB_HOST = process.env.DB_HOST || '127.0.0.1';
 process.env.DB_PORT = EXTERNAL_PG ? process.env.DB_PORT || '5432' : '55433';
-process.env.DB_NAME = EXTERNAL_PG ? process.env.DB_NAME || 'workbench_test' : 'workbench_test';
-process.env.DB_USER = EXTERNAL_PG ? process.env.DB_USER || 'postgres' : 'workbench';
-process.env.DB_PASSWORD = EXTERNAL_PG ? process.env.DB_PASSWORD || 'postgres' : 'workbench';
+process.env.DB_NAME = EXTERNAL_PG ? process.env.DB_NAME || 'birdtodo_test' : 'birdtodo_test';
+process.env.DB_USER = EXTERNAL_PG ? process.env.DB_USER || 'postgres' : 'birdtodo';
+process.env.DB_PASSWORD = EXTERNAL_PG ? process.env.DB_PASSWORD || 'postgres' : 'birdtodo';
 if (!EXTERNAL_PG) {
   process.env.PG_PORT = '55433';
   process.env.PG_DATA_DIR = path.resolve(__dirname, '..', '..', 'data', 'pg-test');

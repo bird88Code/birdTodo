@@ -25,7 +25,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: workbench_test
+          POSTGRES_DB: birdtodo_test
         ports:
           - 5432:5432
         options: >-
@@ -37,10 +37,10 @@ jobs:
       TEST_EXTERNAL_PG: '1'
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
-      DB_NAME: workbench_test
+      DB_NAME: birdtodo_test
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DATA_DIR: /tmp/workbench-test-data
+      DATA_DIR: /tmp/birdtodo-test-data
     steps:
       - uses: actions/checkout@v4
 
@@ -93,13 +93,13 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_USER: workbench
-          POSTGRES_PASSWORD: workbench
-          POSTGRES_DB: workbench
+          POSTGRES_USER: birdtodo
+          POSTGRES_PASSWORD: birdtodo
+          POSTGRES_DB: birdtodo
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U workbench"
+          --health-cmd "pg_isready -U birdtodo"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -107,9 +107,9 @@ jobs:
       PG_EMBEDDED: '0'
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
-      DB_NAME: workbench
-      DB_USER: workbench
-      DB_PASSWORD: workbench
+      DB_NAME: birdtodo
+      DB_USER: birdtodo
+      DB_PASSWORD: birdtodo
       NODE_ENV: production
       PORT: '4000'
       SCHEDULER_ENABLED: 'false'

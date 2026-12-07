@@ -13,7 +13,7 @@ import { listQueue, QueuedMutation, removeConflict, removeQueued } from '@/lib/o
  * 用户可以保留服务器版、把本机内容存为草稿，或确认后用当前内容覆盖。
  */
 export function SyncPanel() {
-  const { user, conflicts, pendingCount, syncNow, toast, bumpRefresh } = useApp();
+  const { user, conflicts, pendingCount, syncNow, toast, bumpRefresh, online } = useApp();
   const [open, setOpen] = React.useState(false);
   const [queue, setQueue] = React.useState<QueuedMutation[]>([]);
 
@@ -79,21 +79,29 @@ export function SyncPanel() {
 
   return (
     <>
-      <div className="fixed bottom-20 right-3 z-30 md:bottom-4">
-        <Button
-          size="sm"
-          variant={conflicts.length ? 'destructive' : 'outline'}
-          className="shadow-sm"
-          onClick={() => {
-            void reload();
-            setOpen(true);
-          }}
-          aria-label="同步状态"
-        >
-          {conflicts.length ? <AlertTriangle className="size-4" /> : <RefreshCw className="size-4" />}
-          <span className="ml-2 hidden sm:inline">{conflicts.length ? `${conflicts.length} 项冲突` : pendingCount ? `${pendingCount} 项待同步` : '已同步'}</span>
-        </Button>
-      </div>
+      {!online || pendingCount || conflicts.length ? (
+        <div className="fixed bottom-24 right-3 z-30 md:bottom-4">
+          <Button
+            size="sm"
+            variant={conflicts.length ? 'destructive' : 'outline'}
+            className="shadow-sm"
+            onClick={() => {
+              void reload();
+              setOpen(true);
+            }}
+            aria-label="同步状态"
+          >
+            {conflicts.length ? <AlertTriangle className="size-4" /> : <RefreshCw className="size-4" />}
+            <span className="ml-2 hidden sm:inline">
+              {conflicts.length
+                ? `${conflicts.length} 项冲突`
+                : pendingCount
+                  ? `${pendingCount} 项待同步`
+                  : '离线'}
+            </span>
+          </Button>
+        </div>
+      ) : null}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full sm:max-w-lg">
           <SheetHeader>

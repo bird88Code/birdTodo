@@ -6,7 +6,7 @@
  *   tables/<表>.json     每张表整表 JSON（row_to_json 语义，日期为 ISO 字符串）
  *   uploads/             附件目录副本（DATA_DIR/uploads）
  *
- * 若本机存在 pg_dump（PG_BIN 或 PATH），额外生成 dump/workbench.dump（自定义格式），
+ * 若本机存在 pg_dump（PG_BIN 或 PATH），额外生成 dump/birdtodo.dump（自定义格式），
  * 便于用 pg_restore 做标准恢复。用法：npm run backup -- --out data/backups
  */
 import '../server/src/lib/env';
@@ -97,7 +97,7 @@ async function main() {
   if (pgDump) {
     const dumpDir = path.join(dir, 'dump');
     fs.mkdirSync(dumpDir, { recursive: true });
-    dumpFile = path.join(dumpDir, 'workbench.dump');
+    dumpFile = path.join(dumpDir, 'birdtodo.dump');
     const env = { ...process.env, PGPASSWORD: config.db.password };
     execFileSync(pgDump, ['-h', config.db.host, '-p', String(config.db.port), '-U', config.db.username, '-Fc', config.db.database], {
       stdio: ['ignore', fs.openSync(dumpFile, 'w'), 'inherit'],
@@ -107,7 +107,7 @@ async function main() {
   }
 
   const meta = {
-    app: 'workbench',
+    app: 'birdtodo',
     formatVersion: 1,
     createdAt: new Date().toISOString(),
     db: {

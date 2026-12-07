@@ -3,7 +3,7 @@
  *
  * 两种模式：
  *   A. 独立实例（生产演练推荐）
- *      npm run restore -- --from data/backups/20261205-1310 --db workbench_restore [--force]
+ *      npm run restore -- --from data/backups/20261205-1310 --db birdtodo_restore [--force]
  *      需要当前数据库账号有 CREATEDB 权限。
  *   B. 同库独立 schema（无 CREATEDB 权限或本机受限时）
  *      npm run restore -- --from data/backups/20261205-1310 --schema restore_drill [--force]
@@ -15,7 +15,7 @@
  *   3. 重置每张表的 serial 序列，避免后续插入主键冲突
  *   4. 附件不搬移，恢复后让 DATA_DIR 指向 <备份>/uploads 即可
  *
- * 保护：--db 模式拒绝 workbench / postgres / template1，且不允许等于 .env 的 DB_NAME；
+ * 保护：--db 模式拒绝 birdtodo / workbench / postgres / template1，且不允许等于 .env 的 DB_NAME；
  *       --schema 模式拒绝 public。
  */
 import '../server/src/lib/env';
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { Client } from 'pg';
 import { TABLE_ORDER } from './backup';
 
-const PROTECTED_DB = new Set(['workbench', 'postgres', 'template1']);
+const PROTECTED_DB = new Set(['birdtodo', 'workbench', 'postgres', 'template1']);
 const PROTECTED_SCHEMA = new Set(['public', 'pg_catalog', 'information_schema']);
 
 function arg(name: string): string | undefined {
@@ -35,8 +35,8 @@ function arg(name: string): string | undefined {
 const baseConn = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 5432),
-  user: process.env.DB_USER || 'workbench',
-  password: process.env.DB_PASSWORD || 'workbench',
+  user: process.env.DB_USER || 'birdtodo',
+  password: process.env.DB_PASSWORD || 'birdtodo',
 };
 
 async function restoreInto(client: Client, srcDir: string, meta: any, quote: (s: string) => string, createTarget: () => Promise<void>) {
@@ -99,10 +99,10 @@ async function main() {
 
   if (target) {
     if (PROTECTED_DB.has(target)) {
-      console.error(`[restore] 拒绝恢复进 ${target}，请使用隔离库名（如 workbench_restore）`);
+      console.error(`[restore] 拒绝恢复进 ${target}，请使用隔离库名（如 birdtodo_restore）`);
       process.exit(2);
     }
-    if (target === (process.env.DB_NAME || 'workbench')) {
+    if (target === (process.env.DB_NAME || 'birdtodo')) {
       console.error('[restore] 目标库与当前 .env 的 DB_NAME 相同，拒绝覆盖');
       process.exit(2);
     }
@@ -137,7 +137,7 @@ async function main() {
     console.error(`[restore] 拒绝恢复进 schema ${schema}`);
     process.exit(2);
   }
-  const client = new Client({ ...baseConn, database: process.env.DB_NAME || 'workbench' });
+  const client = new Client({ ...baseConn, database: process.env.DB_NAME || 'birdtodo' });
   await client.connect();
   await restoreInto(client, srcDir, meta, quote, async () => {
     if (force) await client.query(`DROP SCHEMA IF EXISTS ${quote(schema as string)} CASCADE`);

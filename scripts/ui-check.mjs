@@ -10,11 +10,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const DEMO_LOGIN = {
+  email: process.env.SEED_EMAIL || 'demo@example.com',
+  password: process.env.SEED_PASSWORD || 'birdtodo123',
+};
+
 const BASE = process.argv[2] || 'http://127.0.0.1:4000';
 const PORT = 9223;
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const OUT = path.resolve('artifacts', 'ui');
-const PROFILE = path.resolve('data', 'chrome-profile');
+const PROFILE = path.resolve(process.env.UI_CHECK_PROFILE || 'data/chrome-profile');
 
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(PROFILE, { recursive: true });
@@ -129,7 +134,7 @@ async function shot(cdp, name) {
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
   const file = path.join(OUT, `${name}.png`);
   fs.writeFileSync(file, Buffer.from(data, 'base64'));
-  return file;
+  return path.relative(process.cwd(), file).split(path.sep).join('/');
 }
 
 const PAGES = [
@@ -149,12 +154,21 @@ async function main() {
   const { cdp, ws } = await connect(target);
 
   await goto(cdp, `${BASE}/login`);
+  const brand = await evaluate(cdp, `(async () => {
+    const manifest = await fetch('/manifest.webmanifest').then((res) => res.json());
+    return { pageTitle: document.title, heading: document.querySelector('h1')?.textContent, manifest };
+  })()`);
+  if (brand.pageTitle !== '玄鸟待办' || brand.heading !== '玄鸟待办' ||
+      brand.manifest.name !== '玄鸟待办' || brand.manifest.short_name !== '玄鸟待办') {
+    throw new Error('登录页或 PWA 清单的应用名不匹配');
+  }
   await shot(cdp, '00-login');
 
   const loginStatus = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({email:'laodai@example.com',password:'workbench123'})}).then(r=>r.status)`
+    `fetch('/api/v1/birdtodo/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(${JSON.stringify(DEMO_LOGIN)})}).then(r=>r.status)`
   );
+  if (loginStatus !== 200) throw new Error(`演示账号登录失败（HTTP ${loginStatus}）`);
   console.log('login status:', loginStatus);
 
   const summary = [];
@@ -168,7 +182,7 @@ async function main() {
   // 项目详情：取第一个项目
   const projectUid = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/projects',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
+    `fetch('/api/v1/birdtodo/projects',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
   );
   if (projectUid) {
     for (const tab of ['overview', 'tasks', 'docs', 'reviews']) {
@@ -180,7 +194,7 @@ async function main() {
 
   const taskUid = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/tasks?scope=all&limit=1',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
+    `fetch('/api/v1/birdtodo/tasks?scope=all&limit=1',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
   );
   if (taskUid) {
     await goto(cdp, `${BASE}/task/${taskUid}`);
@@ -282,7 +296,7 @@ async function main() {
   const queueAfter = await evaluate(cdp, readQueue);
   const synced = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/tasks?scope=all&limit=200',{credentials:'include'}).then(r=>r.json()).then(d=>d.items.filter(t=>t.name===${JSON.stringify(offlineName)}).length)`
+    `fetch('/api/v1/birdtodo/tasks?scope=all&limit=200',{credentials:'include'}).then(r=>r.json()).then(d=>d.items.filter(t=>t.name===${JSON.stringify(offlineName)}).length)`
   );
   const offlineCheck = {
     offlineName,
@@ -298,17 +312,17 @@ async function main() {
   offlineCheck.cleaned = await evaluate(
     cdp,
     `(async()=>{
-      const list=await fetch('/api/v1/workbench/tasks?scope=all&limit=200',{credentials:'include'}).then(r=>r.json());
+      const list=await fetch('/api/v1/birdtodo/tasks?scope=all&limit=200',{credentials:'include'}).then(r=>r.json());
       const hit=list.items.find(t=>t.name===${JSON.stringify(offlineName)});
       if(!hit) return false;
-      const res=await fetch('/api/v1/workbench/tasks/'+hit.uid+'/delete',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'});
+      const res=await fetch('/api/v1/birdtodo/tasks/'+hit.uid+'/delete',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'});
       return res.status===200;
     })()`
   );
 
   const noteUid = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/notes?limit=1',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
+    `fetch('/api/v1/birdtodo/notes?limit=1',{credentials:'include'}).then(r=>r.json()).then(d=>d.items[0]?.uid||null)`
   );
   if (noteUid) {
     await goto(cdp, `${BASE}/note/${noteUid}`);
@@ -319,7 +333,7 @@ async function main() {
   const keyboardName = `键盘检查 ${Date.now()}`;
   const keyboardUid = await evaluate(
     cdp,
-    `fetch('/api/v1/workbench/tasks',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:${JSON.stringify(keyboardName)}})}).then(r=>r.json()).then(d=>d.task?.uid||null)`
+    `fetch('/api/v1/birdtodo/tasks',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:${JSON.stringify(keyboardName)}})}).then(r=>r.json()).then(d=>d.task?.uid||null)`
   );
   let keyboardCheck = { keyboardName, keyboardUid, focused: false, checkedAfterSpace: null, checkedAfterSecondSpace: null };
   if (keyboardUid) {
@@ -343,16 +357,16 @@ async function main() {
     await delay(1100);
     keyboardCheck.statusAfterSpace = await evaluate(
       cdp,
-      `fetch('/api/v1/workbench/tasks/'+${JSON.stringify(keyboardUid)},{credentials:'include'}).then(r=>r.json()).then(d=>d.status||d.task?.status||null)`
+      `fetch('/api/v1/birdtodo/tasks/'+${JSON.stringify(keyboardUid)},{credentials:'include'}).then(r=>r.json()).then(d=>d.status||d.task?.status||null)`
     );
     // 完成后该行会移出「未完成」筛选，回车重开用接口还原，避免污染数据
     keyboardCheck.statusAfterReopen = await evaluate(
       cdp,
-      `fetch('/api/v1/workbench/tasks/'+${JSON.stringify(keyboardUid)}+'/reopen',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>d.status||d.task?.status||null)`
+      `fetch('/api/v1/birdtodo/tasks/'+${JSON.stringify(keyboardUid)}+'/reopen',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(d=>d.status||d.task?.status||null)`
     );
     keyboardCheck.cleaned = await evaluate(
       cdp,
-      `fetch('/api/v1/workbench/tasks/'+${JSON.stringify(keyboardUid)}+'/delete',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status===200)`
+      `fetch('/api/v1/birdtodo/tasks/'+${JSON.stringify(keyboardUid)}+'/delete',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.status===200)`
     );
   }
 

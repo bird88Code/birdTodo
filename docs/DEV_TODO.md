@@ -1,6 +1,6 @@
 # 开发待办闭环（规格第 14 节 18 项）
 
-对应《副业工作台-完整版产品技术规格》§14。逐项给出：实现位置、验收编号、可复现证据、剩余项。
+对应《玄鸟待办-完整版产品技术规格》§14。逐项给出：实现位置、验收编号、可复现证据、剩余项。
 验收细节与逐条结论见 [`../ACCEPTANCE.md`](../ACCEPTANCE.md)，本文件只做「待办 → 落地」的索引。
 
 状态口径：**完成**＝有自动化或可复现证据；**部分**＝核心已验，仍缺真机/外网条件；**待验收**＝依赖设备或独立环境。
@@ -50,7 +50,7 @@
 | # | 待办 | 状态 | 实现位置 | 验收 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | F1 | 现有 AI 的项目读取与整理草稿、差异预览、选中应用、版本冲突与授权撤回 | 完成 | `server/src/mcp.ts`、`services/ai.ts`、`components/Project/draft-review.tsx` | AC-28…AC-31 | `calendar-ai.test.ts`：MCP 工具链提交草稿 → 状态 `pending`；按 `payload_hash` 去重；应用草稿建资料首版修订记 `source='ai_draft'`；项目被改动返回 409 且草稿与项目都保留；令牌可撤销 |
-| F2 | 批量导入、导出、隔离环境备份恢复、真实环境部署演练 | 部分（手机安装与容器未实跑） | `services/io.ts`、`lib/zip.ts`、`scripts/backup.ts`、`scripts/restore.ts`、`scripts/https-check.mjs`、`Dockerfile`、`docker-compose.yml` | AC-32、AC-33（完成）、AC-34（部分） | 导入导出 CSV/Markdown/工作台 JSON/ICS 已验；备份恢复演练计数一致；**应用内恢复预检已落地（2026-12-05 第三轮）**：备份 JSON 导入前按 legacyId 比对现有记录给出「预计新建 X 条 / 跳过 Y 条」，与 apply 语义（只新建或跳过）一致，`calendar-ai.test.ts` 覆盖；**导出 ZIP 附件打包已落地（2026-12-05 第四轮）**：`lib/zip.ts` 纯 Node 零依赖 store 打包器，`workspace_zip` 备份 JSON + 全部附件按 owner 归档，测试侧 ZIP 解析 + CRC 校验覆盖；**日历事件恢复已补齐（2026-12-06 第六轮）**：备份导出事件字段完整，恢复走「新 uid + legacy_id」（migration 004，`calendar_events.uid` 全局唯一不能跨账号复用），预检 events 一并计入；本地生产模式 `npm run build && npm start` → `/healthz` 200。**https 链路已浏览器级验证**（`npm run https-check`）。**手机「添加到主屏幕」需真机与域名**；容器 `compose up` 未实跑（本机 Docker 被安全策略拦截，见 `docs/DEPLOY.md` §11） |
+| F2 | 批量导入、导出、隔离环境备份恢复、真实环境部署演练 | 部分（手机安装与容器未实跑） | `services/io.ts`、`lib/zip.ts`、`scripts/backup.ts`、`scripts/restore.ts`、`scripts/https-check.mjs`、`Dockerfile`、`docker-compose.yml` | AC-32、AC-33（完成）、AC-34（部分） | 导入导出 CSV/Markdown/备份 JSON/ICS 已验；备份恢复演练计数一致；**应用内恢复预检已落地（2026-12-05 第三轮）**：备份 JSON 导入前按 legacyId 比对现有记录给出「预计新建 X 条 / 跳过 Y 条」，与 apply 语义（只新建或跳过）一致，`calendar-ai.test.ts` 覆盖；**导出 ZIP 附件打包已落地（2026-12-05 第四轮）**：`lib/zip.ts` 纯 Node 零依赖 store 打包器，`workspace_zip` 备份 JSON + 全部附件按 owner 归档，测试侧 ZIP 解析 + CRC 校验覆盖；**日历事件恢复已补齐（2026-12-06 第六轮）**：备份导出事件字段完整，恢复走「新 uid + legacy_id」（migration 004，`calendar_events.uid` 全局唯一不能跨账号复用），预检 events 一并计入；本地生产模式 `npm run build && npm start` → `/healthz` 200。**https 链路已浏览器级验证**（`npm run https-check`）。**手机「添加到主屏幕」需真机与域名**；容器 `compose up` 未实跑（本机 Docker 被安全策略拦截，见 `docs/DEPLOY.md` §11） |
 | F3 | 用「小游戏」「视频带货」「独立日常待办」跑完整链路，核对验收编号与设备证据 | 完成（API 级；真机证据见 D3/E2/F2） | `server/tests/scenario.test.ts` | AC-35…AC-38 | 场景 A：小游戏建项目→资料→功能任务→`in_review`→完成→复盘→搜索命中；场景 B：一句话灵感→转待办→排期→日历命中→资料→完成→今日完成→复盘；独立「周日对账」周重复共存 |
 
 ## 汇总

@@ -172,8 +172,9 @@ export async function previewImport(
     } catch (err: any) {
       throw ApiError.validation({ content: `JSON 解析失败：${err?.message}` });
     }
-    const allowed = ['workbench', 'workspace', undefined];
-    if (parsed?.app && !allowed.includes(parsed.app)) throw ApiError.validation({ content: '不是本工作台的备份文件' });
+    // 接受改名前及更早版本写出的备份。
+    const allowed = ['birdtodo', 'workbench', 'workspace'];
+    if (parsed?.app && !allowed.includes(parsed.app)) throw ApiError.validation({ content: '请选择玄鸟待办的备份文件' });
     const counts = {
       projects: (parsed.projects ?? []).length,
       tasks: (parsed.tasks ?? []).length,
@@ -479,7 +480,7 @@ export async function exportWorkspace(ctx: Ctx) {
     AiDraft.findAll({ where: { userId: ctx.userId }, order: [['id', 'ASC']] }),
   ]);
   return {
-    app: 'workbench',
+    app: 'birdtodo',
     version: 1,
     exportedAt: new Date().toISOString(),
     timezone: ctx.tz,
@@ -597,7 +598,7 @@ export async function createExportJob(
     if (input.kind === 'workspace_zip') {
       // 完整备份 ZIP：备份 JSON + 当前账号的全部文件附件（按 ownerType/ownerUid 归档）
       const backup = JSON.stringify(await exportWorkspace(ctx), null, 2);
-      const entries: ZipEntry[] = [{ name: 'workbench-backup.json', data: Buffer.from(backup, 'utf8'), mtime: new Date() }];
+      const entries: ZipEntry[] = [{ name: 'birdtodo-backup.json', data: Buffer.from(backup, 'utf8'), mtime: new Date() }];
       const files = await Resource.findAll({
         where: { userId: ctx.userId, kind: 'file', storedName: { [Op.ne]: null } },
         order: [['id', 'ASC']],
@@ -622,11 +623,11 @@ export async function createExportJob(
         attached += 1;
       }
       content = createZip(entries);
-      filename = `workbench-backup-${todayInTz(ctx.tz)}.zip`;
+      filename = `birdtodo-backup-${todayInTz(ctx.tz)}.zip`;
       attachments = { attached, missing };
     } else if (input.kind === 'workspace_json') {
       content = JSON.stringify(await exportWorkspace(ctx), null, 2);
-      filename = `workbench-backup-${todayInTz(ctx.tz)}.json`;
+      filename = `birdtodo-backup-${todayInTz(ctx.tz)}.json`;
     } else if (input.kind === 'tasks_csv') {
       const tasks = await Task.findAll({ where: { userId: ctx.userId, deletedAt: null }, order: [['id', 'ASC']] });
       const projects = await Project.findAll({ where: { userId: ctx.userId } });

@@ -160,10 +160,11 @@ export async function exportIcs(ctx: Ctx, params: { from: string; to: string; pr
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Workbench//Subsidiary Workbench//CN',
+    'PRODID:-//birdTodo//玄鸟待办//CN',
     'CALSCALE:GREGORIAN',
   ];
 
+  // 保留已有的 ICS UID，避免订阅端将旧日程识别为新的条目。
   for (const item of range.items) {
     if (item.kind === 'feed_event') continue;
     if (item.kind === 'event') {

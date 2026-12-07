@@ -50,21 +50,23 @@ export const config = {
   clientDist: path.join(rootDir, 'dist', 'web'),
   sessionSecret: resolveSessionSecret(),
   sessionCookie: process.env.SESSION_COOKIE || 'wb_session',
+  // HTTP 临时访问时必须设为 false，否则浏览器不会在非 HTTPS 页面保存会话 cookie
+  sessionCookieSecure: bool(process.env.SESSION_COOKIE_SECURE, process.env.NODE_ENV === 'production'),
   sessionTtlDays: Number(process.env.SESSION_TTL_DAYS || 30),
   // 与上游 Tududi 一致使用 PostgreSQL；测试与本地开发通过 embedded-postgres 提供实例。
   db: {
     dialect: (process.env.DB_DIALECT || 'postgres') as 'postgres',
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 5432),
-    database: process.env.DB_NAME || 'workbench',
-    username: process.env.DB_USER || 'workbench',
-    password: process.env.DB_PASSWORD || 'workbench',
+    database: process.env.DB_NAME || 'birdtodo',
+    username: process.env.DB_USER || 'birdtodo',
+    password: process.env.DB_PASSWORD || 'birdtodo',
     logging: bool(process.env.DB_LOGGING, false),
   },
   push: {
     publicKey: process.env.VAPID_PUBLIC_KEY || '',
     privateKey: process.env.VAPID_PRIVATE_KEY || '',
-    subject: process.env.VAPID_SUBJECT || 'mailto:workbench@localhost',
+    subject: process.env.VAPID_SUBJECT || 'mailto:birdtodo@localhost',
   },
   scheduler: {
     // 服务端提醒扫描间隔；分钟级窗口验收要求不超过 60 秒。

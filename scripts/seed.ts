@@ -15,7 +15,7 @@ import { todayInTz } from '../server/src/lib/time';
  * 演示数据：一个开发项目（像素农场小游戏）与一个长期业务（视频带货试跑），
  * 外加独立的日常待办「买电池」与每周重复的「周日对账」。
  */
-export async function seedDemo(email = 'laodai@example.com', password = 'workbench123') {
+export async function seedDemo(email = 'demo@example.com', password = 'birdtodo123') {
   const existing = await User.findOne({ where: { email } });
   if (existing) {
     return { user: existing, created: false };
@@ -23,7 +23,7 @@ export async function seedDemo(email = 'laodai@example.com', password = 'workben
 
   const user = await User.create({
     email,
-    name: '老代',
+    name: '演示用户',
     passwordHash: await bcrypt.hash(password, 10),
     timezone: 'Asia/Shanghai',
     weekStart: 1,
@@ -222,7 +222,7 @@ if (require.main === module) {
       const result = await seedDemo(process.env.SEED_EMAIL || undefined, process.env.SEED_PASSWORD || undefined);
       console.log(
         result.created
-          ? `[seed] 演示账号 ${process.env.SEED_EMAIL || 'laodai@example.com'} / ${process.env.SEED_PASSWORD || 'workbench123'}`
+          ? `[seed] 演示账号 ${process.env.SEED_EMAIL || 'demo@example.com'} / ${process.env.SEED_PASSWORD || 'birdtodo123'}`
           : '[seed] 演示账号已存在，跳过'
       );
       const counts = {

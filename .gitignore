@@ -7,3 +7,23 @@ data/
 .env.local
 .vite/
 coverage/
+artifacts/
+
+# 多端打包
+release/
+.build/
+.build-test/
+config/local.toolchain.json
+src-tauri/target/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/build/
+src-tauri/gen/android/local.properties
+src-tauri/gen/android/app/tauri.properties
+src-tauri/gen/android/app/tauri.build.gradle.kts
+
+# 本地产物压缩包
+landing.tar.gz
+web-dist.tar.gz
+*.apk
+*.aab

@@ -43,6 +43,7 @@ export interface SyncConflict {
   accountId: number;
 }
 
+// 沿用改名前的 IndexedDB 名称，保留待同步操作、冲突和本地草稿。
 const DB_NAME = 'workbench';
 const DB_VERSION = 1;
 
@@ -236,7 +237,7 @@ export async function mutate(
     throw new Error(result?.error?.message || '保存失败');
   } catch (err: any) {
     if (err?.status === 401 || err?.code === 'unauthorized') throw err;
-    if (err?.code === 'offline' || err?.message?.includes('网络')) {
+    if (err?.code === 'offline') {
       const queued = await enqueue(mutation, accountId);
       return { queued: true, mutation: queued, response: null as any };
     }

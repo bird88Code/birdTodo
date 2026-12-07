@@ -7,7 +7,7 @@ import * as projectService from './services/projects';
 import * as searchService from './services/search';
 
 const SERVER_INFO = {
-  name: 'workbench',
+  name: 'birdTodo',
   version: '1.0.0',
   protocolVersion: '2024-11-05',
 };

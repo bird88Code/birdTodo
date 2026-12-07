@@ -39,9 +39,9 @@ export function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4 py-10">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
         <div className="mb-6 flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">台</span>
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">玄</span>
           <div>
-            <h1 className="text-base font-semibold">副业工作台</h1>
+            <h1 className="text-base font-semibold">玄鸟待办</h1>
             <p className="text-xs text-muted-foreground">今天、全部待办、日历、灵感与项目</p>
           </div>
         </div>
@@ -56,7 +56,7 @@ export function LoginPage() {
             <TabsContent value="register" className="m-0">
               <div className="space-y-1.5 pb-3">
                 <Label htmlFor="name">称呼</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="老代" />
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="你的称呼" />
               </div>
             </TabsContent>
             <div className="space-y-1.5">
@@ -90,9 +90,6 @@ export function LoginPage() {
           </form>
         </Tabs>
 
-        <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-          一台自建服务供所有设备登录，数据只有这一份。首次登录的设备时区会作为账号默认时区。
-        </p>
       </div>
     </div>
   );

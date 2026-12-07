@@ -148,7 +148,7 @@ export async function search(ctx: Ctx, query: SearchQuery) {
         ownerType: row.get('ownerType'),
         ownerUid: row.get('ownerUid'),
         updatedAt: (row.get('created_at') as Date).toISOString(),
-        href: row.get('url') || `/api/v1/workbench/resources/${row.get('uid')}/download`,
+        href: row.get('url') || `/api/v1/birdtodo/resources/${row.get('uid')}/download`,
       });
     }
   }

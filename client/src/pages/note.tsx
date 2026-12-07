@@ -24,7 +24,9 @@ const NOTE_TYPES = [
   { value: 'spec', label: '功能' },
   { value: 'workflow', label: '流程' },
   { value: 'review', label: '复盘' },
-  { value: 'note', label: '其他资料' },
+  { value: 'note', label: '笔记' },
+  { value: 'output', label: '产出' },
+  { value: 'asset', label: '资产' },
 ];
 
 interface Revision {
@@ -89,7 +91,7 @@ export function NotePage() {
           payload: {
             uid,
             baseRevision: revision,
-            title: title.trim() || '未命名资料',
+            title: title.trim() || '未命名笔记',
             bodyMarkdown: body,
             noteType,
             groupName: groupName.trim() || null,
@@ -143,7 +145,7 @@ export function NotePage() {
     if (!uid) return;
     try {
       await api.del(`/notes/${uid}`);
-      toast({ title: '资料已删除', tone: 'success' });
+      toast({ title: '笔记已删除', tone: 'success' });
       bumpRefresh();
       navigate(-1);
     } catch (err: any) {
@@ -214,7 +216,7 @@ export function NotePage() {
                 setDirty(true);
               }}
               className="min-w-0 flex-1 border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0"
-              placeholder="资料标题"
+              placeholder="笔记标题"
             />
             <Select
               value={noteType}
@@ -245,7 +247,7 @@ export function NotePage() {
 
           {preview ? (
             <div
-              className="min-h-[320px] rounded-xl border bg-card p-5 text-sm leading-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:font-medium [&_li]:ml-5 [&_li]:list-disc [&_p]:my-2 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1"
+              className="min-h-[320px] rounded-xl border bg-card p-5 text-sm leading-6 [&_blockquote]:bg-muted/40 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:font-medium [&_li]:ml-5 [&_li]:list-disc [&_p]:my-2 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1"
               dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }}
             />
           ) : (
@@ -318,7 +320,7 @@ export function NotePage() {
             </p>
             <Separator className="my-2" />
             <Button size="sm" variant="ghost" className="w-full text-destructive" onClick={remove}>
-              <Trash2 className="size-4" /> 删除资料
+              <Trash2 className="size-4" /> 删除笔记
             </Button>
           </div>
         </aside>

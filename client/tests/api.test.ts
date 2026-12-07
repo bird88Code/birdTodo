@@ -33,7 +33,7 @@ describe('apiFetch（前端 API 封装）', () => {
     const res = await apiFetch('/tasks', { query: { status: 'open', tag: '', empty: undefined, zero: 0 } });
     expect(res).toEqual({ ok: true });
     const url = new URL(fetchMock.mock.calls[0][0] as string);
-    expect(url.origin + url.pathname).toBe(`${window.location.origin}/api/v1/workbench/tasks`);
+    expect(url.origin + url.pathname).toBe(`${window.location.origin}/api/v1/birdtodo/tasks`);
     expect(url.searchParams.get('status')).toBe('open');
     expect(url.searchParams.get('zero')).toBe('0'); // 0 是有效值，不过滤
     expect(url.searchParams.has('tag')).toBe(false);

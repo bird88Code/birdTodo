@@ -33,7 +33,7 @@ async function feedLoop() {
 
 async function main() {
   if (process.env.PG_EMBEDDED === '1') {
-    await startEmbeddedPostgres(process.env.DB_NAME || 'workbench');
+    await startEmbeddedPostgres(process.env.DB_NAME || 'birdtodo');
   }
   await sequelize.authenticate();
   const app = createApp();

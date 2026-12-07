@@ -36,7 +36,7 @@ export async function createUser(overrides: { email?: string; password?: string;
   counter += 1;
   const email = overrides.email || `user${counter}-${Date.now()}@example.com`;
   const password = overrides.password || 'password123';
-  const res = await request(app).post('/api/v1/workbench/auth/register').send({ email, password, name: overrides.name || `用户${counter}` });
+  const res = await request(app).post('/api/v1/birdtodo/auth/register').send({ email, password, name: overrides.name || `用户${counter}` });
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
   const token = res.body.token as string;
   return { token, user: res.body.user, agent: request.agent(app) };

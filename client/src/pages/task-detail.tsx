@@ -685,7 +685,7 @@ export function TaskDetailPage() {
 
             <div className="space-y-1.5">
               <Label>标签</Label>
-              <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="选品, 剪辑" />
+              <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="工作, 生活" />
             </div>
 
             <Separator />
